@@ -87,7 +87,7 @@ gradle.beforeProject { proyecto ->
 // cannot hide itself here.
 def avisos = [
     [~/^io\.netty:netty-(?!tcnative|jni-util|incubator).*/, '4.1.137.Final'],
-    [~/^org\.bouncycastle:bc(prov|pkix|util)-jdk(18on|15to18)$/, '1.85'],
+    [~/^org\.bouncycastle:bc(prov|pkix|util|pg|mail|tls)-jdk(18on|15to18)$/, '1.85'],
     [~/^com\.google\.guava:guava$/, '33.7.2'],
     [~/^com\.google\.protobuf:protobuf-(java|javalite|kotlin|kotlin-lite|java-util)$/, '3.25.5'],
     [~/^org\.jdom:jdom2$/, '2.0.6.1'],
@@ -110,11 +110,18 @@ gradle.rootProject { raiz ->
                 def configuraciones = proyecto.configurations.findAll { it.canBeResolved } +
                     proyecto.buildscript.configurations.findAll { it.canBeResolved }
                 configuraciones.each { configuracion ->
+                    // Nothing is skipped: a configuration that fails to resolve, or leaves a
+                    // dependency unresolved, could be hiding a vulnerable version
                     def resueltas
                     try {
-                        resueltas = configuracion.resolvedConfiguration.lenientConfiguration.allModuleDependencies
-                    } catch (Exception ignorada) {
-                        return // a configuration that cannot resolve on its own (variant ambiguity)
+                        def resultado = configuracion.resolvedConfiguration.lenientConfiguration
+                        resultado.unresolvedModuleDependencies.each { sin ->
+                            fallos << "${proyecto.path} ${configuracion.name}: ${sin.selector} could not be resolved (${sin.problem.message?.readLines()?.first()})"
+                        }
+                        resueltas = resultado.allModuleDependencies
+                    } catch (Exception error) {
+                        fallos << "${proyecto.path} ${configuracion.name}: resolution failed (${error.class.simpleName}: ${error.message?.readLines()?.first()})"
+                        return
                     }
                     revisadas++
                     resueltas.each { m ->
@@ -131,7 +138,7 @@ gradle.rootProject { raiz ->
                 throw new GradleException('No configuration was resolved: the check checked nothing')
             }
             if (fallos) {
-                throw new GradleException("Tooling libraries below their fixed version:\n" + fallos.unique().join('\n'))
+                throw new GradleException("Tooling libraries below their fixed version, or not resolved:\n" + fallos.unique().join('\n'))
             }
             logger.lifecycle("Every tooling library resolves to its fixed version or a newer one ($revisadas configurations, $modulos resolved modules)")
         }
