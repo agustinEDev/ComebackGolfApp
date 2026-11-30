@@ -7,10 +7,17 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 ## [Unreleased]
 
 ### Added
-- CI with the same gates as the web and API repositories: signed commits, secret
-  scanning (TruffleHog, gitleaks and a guard against signing keys), npm audit, licence
-  allow-list, Dependency Review, outdated dependencies, Semgrep (OWASP Top 10, Java,
-  JavaScript, MobSF Android rules), lint, tests with coverage, and the debug and
-  release builds with checks on the release manifest.
-- Dependabot for npm, Gradle and GitHub Actions, with a seven-day cooldown.
-- Issue templates and the branch protection documentation.
+
+- CI with the same gates as the web and API repositories: signed commits; secret
+  scanning (TruffleHog, gitleaks with its self-test, and a guard against signing keys
+  in the tree or the history); npm audit with its gate; the shared licence allow-list;
+  Dependency Review; the Gradle dependency graph for Dependabot; outdated
+  dependencies; Semgrep (OWASP Top 10, Java, JavaScript and MobSF rules); lint; tests
+  with a coverage threshold; the debug and release builds with checks on the release
+  manifest; and the PR title check, with its fix for Dependabot titles.
+- Supply-chain guards with their own tests: actions pinned by SHA with their version,
+  the TruffleHog image aligned with its action, no `pull_request_target`, no persisted
+  credentials, the Gradle wrapper validated before it runs, and no `npx` download.
+- Dependabot for npm, Gradle, the licence tool and GitHub Actions, with a seven-day
+  cooldown.
+- Issue templates, the security policy and the branch protection documentation.

@@ -1,7 +1,7 @@
-name: "✅ Chore"
-description: "Mantenimiento, tooling, dependencias, configuración"
-title: "[Chore]: "
-labels: ["type:chore"]
+name: '✅ Chore'
+description: 'Mantenimiento, tooling, dependencias, configuración'
+title: '[Chore]: '
+labels: ['type:chore']
 body:
   - type: textarea
     id: description

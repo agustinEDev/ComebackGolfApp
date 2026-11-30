@@ -2,20 +2,26 @@ version: 2
 updates:
   # GitFlow: dependabot → develop → release → main. Every ecosystem waits 7 days
   # before proposing a fresh version (poisoned packages are pulled within days);
-  # security updates do not wait
+  # security updates do not wait. The prefix gives Conventional Commits titles, which
+  # auto-fix-pr-title.yml capitalises for the PR title check
   - package-ecosystem: npm
     directory: /
     target-branch: develop
     schedule:
       interval: weekly
       day: monday
-      time: "09:00"
+      time: '09:00'
     cooldown:
       default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+      include: scope
     groups:
+      # Core, CLI and the native platforms must move together
       capacitor:
         patterns:
-          - "@capacitor/*"
+          - '@capacitor/*'
     labels: [dependencies]
 
   - package-ecosystem: gradle
@@ -24,9 +30,40 @@ updates:
     schedule:
       interval: weekly
       day: monday
-      time: "09:00"
+      time: '09:00'
     cooldown:
       default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      androidx:
+        patterns:
+          - 'androidx.*'
+    ignore:
+      # The Android Gradle Plugin follows the version Capacitor supports: its major
+      # versions arrive with a Capacitor upgrade, not on their own
+      - dependency-name: 'com.android.tools.build:gradle'
+        update-types: ['version-update:semver-major']
+    labels: [dependencies]
+
+  # The licence checker of the CI, outside the app tree. Not its major version: the 5
+  # asks for Node 24 and the CI runs the 22 of .nvmrc
+  - package-ecosystem: npm
+    directory: /.github/license-tool
+    target-branch: develop
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: build
+      include: scope
+    ignore:
+      - dependency-name: license-checker-rseidelsohn
+        update-types: ['version-update:semver-major']
     labels: [dependencies]
 
   - package-ecosystem: github-actions
@@ -35,7 +72,11 @@ updates:
     schedule:
       interval: weekly
       day: monday
-      time: "09:00"
+      time: '09:00'
     cooldown:
       default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: ci
+      include: scope
     labels: [dependencies]

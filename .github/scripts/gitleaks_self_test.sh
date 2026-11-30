@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Autoprueba de gitleaks (INF-07, re-auditoría del 16 nov 2026; la misma del backend): la config del repo TIENE
+# Autoprueba de gitleaks (la misma del web y del backend): la config del repo TIENE
 # que encontrar un secreto. Hasta entonces `.gitleaks.toml` no cargaba ninguna regla y
 # el escaneo pasaba siempre en verde sin que nadie lo notara.
 #

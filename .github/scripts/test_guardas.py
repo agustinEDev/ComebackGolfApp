@@ -1,0 +1,111 @@
+"""
+Tests of the two guards of the CI: hay_codigo.sh (is there code to check, and is it
+whole) and sin_material_de_firma.sh (no signing keys in the tree or the history).
+Standard library only:
+
+  python3 -m unittest discover -s .github/scripts -p "test_*.py"
+"""
+
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent
+
+
+def ejecuta(script: str, carpeta: Path) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["bash", str(SCRIPTS / script)], cwd=carpeta, capture_output=True, text=True,
+        env={**os.environ, "GITHUB_OUTPUT": str(carpeta / "salida.txt")},
+    )
+
+
+def crea(carpeta: Path, *rutas: str) -> None:
+    for ruta in rutas:
+        (carpeta / ruta).parent.mkdir(parents=True, exist_ok=True)
+        (carpeta / ruta).write_text("x")
+
+
+class TestHayCodigo(unittest.TestCase):
+    def caso(self, *rutas: str) -> tuple[int, str]:
+        with tempfile.TemporaryDirectory() as d:
+            carpeta = Path(d)
+            crea(carpeta, *rutas)
+            r = ejecuta("hay_codigo.sh", carpeta)
+            salida = (carpeta / "salida.txt").read_text() if (carpeta / "salida.txt").exists() else ""
+            return r.returncode, salida
+
+    WRAPPER = ("android/gradlew", "android/gradle/wrapper/gradle-wrapper.properties")
+
+    def test_nothing_yet_skips_both(self):
+        self.assertEqual(self.caso(), (0, "js=false\nandroid=false\n"))
+
+    def test_the_whole_app_runs_both(self):
+        self.assertEqual(self.caso("package.json", "package-lock.json", *self.WRAPPER),
+                         (0, "js=true\nandroid=true\n"))
+
+    def test_package_without_lockfile_fails(self):
+        self.assertEqual(self.caso("package.json")[0], 1)
+
+    def test_lockfile_without_package_fails(self):
+        self.assertEqual(self.caso("package-lock.json")[0], 1)
+
+    def test_android_without_wrapper_fails(self):
+        self.assertEqual(self.caso("package.json", "package-lock.json", "android/build.gradle")[0], 1)
+
+    def test_android_without_npm_fails(self):
+        self.assertEqual(self.caso(*self.WRAPPER)[0], 1)
+
+
+class TestSinMaterialDeFirma(unittest.TestCase):
+    def repo(self, carpeta: Path) -> None:
+        for orden in (["init", "-q"], ["config", "user.email", "t@example.com"], ["config", "user.name", "t"],
+                      ["config", "commit.gpgsign", "false"]):
+            subprocess.run(["git", *orden], cwd=carpeta, check=True)
+
+    def commit(self, carpeta: Path, ruta: str, borrar: bool = False) -> None:
+        if borrar:
+            subprocess.run(["git", "rm", "-q", ruta], cwd=carpeta, check=True)
+        else:
+            crea(carpeta, ruta)
+            subprocess.run(["git", "add", ruta], cwd=carpeta, check=True)
+        subprocess.run(["git", "commit", "-qm", ruta], cwd=carpeta, check=True)
+
+    def falla_con(self, ruta: str, borrado_despues: bool = False) -> int:
+        with tempfile.TemporaryDirectory() as d:
+            carpeta = Path(d)
+            self.repo(carpeta)
+            self.commit(carpeta, "README.md")
+            self.commit(carpeta, ruta)
+            if borrado_despues:
+                self.commit(carpeta, ruta, borrar=True)
+            return ejecuta("sin_material_de_firma.sh", carpeta).returncode
+
+    def test_clean_repository_passes(self):
+        with tempfile.TemporaryDirectory() as d:
+            carpeta = Path(d)
+            self.repo(carpeta)
+            self.commit(carpeta, "README.md")
+            self.assertEqual(ejecuta("sin_material_de_firma.sh", carpeta).returncode, 0)
+
+    def test_every_kind_of_key_fails(self):
+        for ruta in ("android/upload.jks", "release.keystore", "AuthKey_X.p8", "cert.p12", "output.pepk",
+                     "key.pem", "App.mobileprovision", "android/keystore.properties", "android/key.properties",
+                     "play-service-account.json", "secrets/my_service_account.json",
+                     "play-store-credentials.json", "fastlane/api.json"):
+            with self.subTest(ruta=ruta):
+                self.assertEqual(self.falla_con(ruta), 1)
+
+    def test_a_key_deleted_later_still_fails(self):
+        self.assertEqual(self.falla_con("android/upload.jks", borrado_despues=True), 1)
+
+    def test_ordinary_files_pass(self):
+        for ruta in ("package.json", "android/gradle.properties", "capacitor.config.json"):
+            with self.subTest(ruta=ruta):
+                self.assertEqual(self.falla_con(ruta), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,7 +1,7 @@
-name: "🔴 Bug"
-description: "Algo no funciona como debería"
-title: "[Bug]: "
-labels: ["type:bugfix"]
+name: '🔴 Bug'
+description: 'Algo no funciona como debería'
+title: '[Bug]: '
+labels: ['type:bugfix']
 body:
   - type: textarea
     id: description
@@ -34,7 +34,7 @@ body:
     id: environment
     attributes:
       label: Entorno
-      placeholder: "Chrome 126 / macOS / build de develop..."
+      placeholder: 'Chrome 126 / macOS / build de develop...'
     validations:
       required: false
   - type: dropdown

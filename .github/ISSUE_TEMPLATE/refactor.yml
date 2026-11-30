@@ -1,7 +1,7 @@
-name: "🔄 Refactor"
-description: "Cambio interno sin alterar el comportamiento externo"
-title: "[Refactor]: "
-labels: ["type:refactor"]
+name: '🔄 Refactor'
+description: 'Cambio interno sin alterar el comportamiento externo'
+title: '[Refactor]: '
+labels: ['type:refactor']
 body:
   - type: textarea
     id: description

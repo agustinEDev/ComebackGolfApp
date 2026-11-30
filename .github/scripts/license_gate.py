@@ -1,5 +1,5 @@
 """
-¿Tienen todos los paquetes instalados una licencia de la lista de permitidas? (#777)
+¿Tienen todos los paquetes instalados una licencia de la lista de permitidas? (la misma puerta que el repositorio web)
 
 La lista vive en .github/dependency-review-config.yml, la misma que usa
 Dependency Review en las PRs. Se lee a mano (sin PyYAML): solo las entradas

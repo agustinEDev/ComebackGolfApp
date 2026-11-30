@@ -1,0 +1,40 @@
+name: Auto-fix PR Title
+
+# Dependabot writes "build(deps): bump x from 1 to 2"; the PR title check asks for an
+# upper-case subject. This capitalises it, as in the web repository.
+on:
+  pull_request:
+    types: [opened, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  fix-pr-title:
+    name: 🔧 Auto-fix PR Title for Conventional Commits
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    if: github.actor == 'dependabot[bot]'
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Capitalize PR title
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const titulo = context.payload.pull_request.title;
+            const partes = titulo.match(/^([a-z]+)(\([a-z0-9-]+\))?:\s*(.+)$/);
+            if (!partes) {
+              console.log(`Not a Conventional Commits title: ${titulo}`);
+              return;
+            }
+            const [, tipo, ambito, asunto] = partes;
+            const nuevo = `${tipo}${ambito || ''}: ${asunto.charAt(0).toUpperCase()}${asunto.slice(1)}`;
+            if (nuevo === titulo) return;
+            await github.rest.pulls.update({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.payload.pull_request.number,
+              title: nuevo,
+            });
+            console.log(`Title updated: ${nuevo}`);

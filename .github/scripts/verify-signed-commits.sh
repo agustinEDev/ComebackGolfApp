@@ -4,7 +4,7 @@
 #
 # Hasta el 30 sep 2026 el check verificaba `HEAD`, que en una PR es el commit de
 # merge sintético que firma el propio GitHub: un commit sin firmar en la rama
-# pasaba (la PR #80 tiene uno). Y sin el secreto de las claves salía en verde
+# pasaba (le pasó al repositorio web). Y sin el secreto de las claves salía en verde
 # sin mirar nada. GitHub ya verifica cada firma contra las claves que tiene
 # registradas cada usuario (también la suya en merges y en Dependabot), así que
 # se le pregunta a él: sin secretos, y válido en las PRs de Dependabot.

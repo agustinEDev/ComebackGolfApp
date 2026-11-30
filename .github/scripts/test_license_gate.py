@@ -1,5 +1,5 @@
 """
-Tests de license_gate.py (#777). Solo librería estándar; el CI los pasa en el
+Tests de license_gate.py (copiados del repositorio web). Solo librería estándar; el CI los pasa en el
 job de licencias antes de usar la puerta:
 
   python3 -m unittest discover -s .github/scripts -p "test_*.py"

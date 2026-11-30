@@ -1,7 +1,7 @@
-name: "🔒 Security"
-description: "Vulnerabilidad o hardening de seguridad (uso interno, no público)"
-title: "[Security]: "
-labels: ["type:security"]
+name: '🔒 Security'
+description: 'Hardening de seguridad (uso interno). Una vulnerabilidad se reporta en privado: Security → Report a vulnerability'
+title: '[Security]: '
+labels: ['type:security']
 body:
   - type: textarea
     id: description
