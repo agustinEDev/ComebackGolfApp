@@ -191,3 +191,17 @@ test('the adaptive icon has a full-bleed Acid Lime background', () => {
     /<color name="ic_launcher_background">#DDF478<\/color>/i,
   );
 });
+
+test('the build tooling keeps its fixed versions and Gradle 8.14.4', () => {
+  // Every project resolves the tooling through this rule (Dependabot advisories)
+  assert.match(
+    lee('android/settings.gradle'),
+    /^apply from: 'versiones-corregidas\.gradle'$/m,
+  );
+  const regla = lee('android/versiones-corregidas.gradle');
+  assert.match(regla, /gradle\.beforeProject/);
+  assert.match(regla, /buildscript\.configurations\.configureEach/);
+  const wrapper = lee('android/gradle/wrapper/gradle-wrapper.properties');
+  assert.match(wrapper, /gradle-8\.14\.4-all\.zip/);
+  assert.match(wrapper, /^distributionSha256Sum=[0-9a-f]{64}$/m);
+});
