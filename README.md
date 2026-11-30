@@ -47,7 +47,7 @@ quick rounds and hole-by-hole scoring that keeps working without coverage.
       <sub><b>Launch</b>, in the brand colours</sub>
     </td>
     <td align="center" width="25%">
-      <img src="https://raw.githubusercontent.com/agustinEDev/ComebackGolfWeb/develop/public/images/portada/anotacion.webp" alt="Scoring screen of a fourball quick match on hole 1" width="170"><br>
+      <img src="docs/images/scoring.webp" alt="Scoring screen of a fourball quick match on hole 1" width="170"><br>
       <sub><b>Scoring</b>, hole by hole</sub>
     </td>
     <td align="center" width="25%">
@@ -119,7 +119,7 @@ first line reached `develop`. What it guarantees, and how it is checked:
 | Injected script staying in the app after a restart               | The `WebView` plugin blocked: no `setServerBasePath` or `persistServerBasePath`                                        | Robolectric + configuration tests            |
 | The session cloned through a backup or a phone transfer          | No backup and no device transfer of any app data                                                                       | Configuration tests + release manifest check |
 | Cleartext traffic or mixed content                               | HTTPS only, no mixed content, no network security config opening cleartext                                             | Configuration tests + build                  |
-| Another app driving ours                                         | Only the launcher activity is exported, and it reads nothing from the Intent                                           | Configuration tests + Semgrep                |
+| Another app driving ours                                         | Only the launcher activity is exported, and it reads nothing from the Intent                                           | Configuration tests                          |
 | Files of the device shared with other apps                       | The FileProvider only covers the cache and the app's own camera photos, and is not exported                            | Configuration tests                          |
 | The signing key published                                        | Keys never tracked; the CI checks the tree and the whole history                                                       | CI guard with its own tests                  |
 
@@ -133,7 +133,9 @@ not merge:
 
 - 🔏 **Signed commits**, verified by GitHub.
 - 🔐 **Secret scanning**: TruffleHog, gitleaks with its self-test, and the signing key guard.
-- 🔒 **npm audit**, 📜 **licence allow-list** and 🔎 **Dependency Review**, Gradle included.
+- 🔒 **npm audit**, 📜 **licence allow-list** and 🔎 **Dependency Review** for npm; Gradle
+  dependencies reach Dependabot alerts through the dependency graph sent on every push
+  to `develop` and `main`.
 - 🛡️ **Semgrep**: OWASP Top 10, Java, JavaScript and MobSF mobile rules.
 - 🔍 **Lint**: Prettier, ESLint and Android lint.
 - 🧪 **Tests + coverage**: configuration tests and Robolectric, with a JaCoCo gate of
@@ -153,15 +155,19 @@ image to try it).
 ```bash
 npm ci                         # Capacitor and the tooling
 npx cap sync android           # copy the configuration into the native project
-cd android && ./gradlew assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+(cd android && ./gradlew assembleDebug)
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The checks, as the CI runs them:
+The checks, as the CI runs them, from the repository root:
 
 ```bash
+python3 -m unittest discover -s .github/scripts -p "test_*.py"   # the CI scripts and guards
+python3 .github/scripts/sin_material_de_firma.py                 # no signing keys, ever
 npm run format:check && npm run lint && npm test
-cd android && ./gradlew lintDebug testDebugUnitTest jacocoTestCoverageVerification
+npx cap sync android
+(cd android && ./gradlew lintDebug lintRelease testDebugUnitTest \
+  jacocoTestCoverageVerification assembleDebug assembleRelease)
 ```
 
 The app always loads the published web app: to try a web change inside the app,
@@ -178,7 +184,9 @@ android/                   the Android project
 tests/                     configuration tests (node:test)
 assets/                    icon and launch screen sources, and the brand stamps
 scripts/                   build-asset-sources.mjs
+docs/                      branch protection rules and the README images
 .github/                   CI, Dependabot, issue templates and the CI scripts with their tests
+ROADMAP.md · SECURITY.md · CHANGELOG.md · LICENSE
 ```
 
 ## 🎨 Icons and launch screen
@@ -194,6 +202,10 @@ npx capacitor-assets generate --android --iconBackgroundColor '#ddf478' \
   --iconBackgroundColorDark '#ddf478' --splashBackgroundColor '#f8f7f2' \
   --splashBackgroundColorDark '#222d24'
 ```
+
+`capacitor-assets` also rewrites `AndroidManifest.xml` and the adaptive icon XML: keep
+only the image changes, so the manifest's security settings and the full-bleed Acid
+Lime background of the icon stay as they are (a configuration test checks the latter).
 
 ## 🗺️ Roadmap
 

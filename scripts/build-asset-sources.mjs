@@ -12,7 +12,8 @@
  *     --iconBackgroundColorDark '#ddf478' --splashBackgroundColor '#f8f7f2' \
  *     --splashBackgroundColorDark '#222d24'
  *
- * capacitor-assets also reformats AndroidManifest.xml: keep only the image changes.
+ * capacitor-assets also rewrites AndroidManifest.xml and the adaptive icon XML: keep
+ * only the image changes (the icon background is a full-bleed colour on purpose).
  *
  * The icon is the web app's one (Deep Forest stamp on Acid Lime), so people who
  * installed the web app recognise it. Proportions are relative to the canvas.
