@@ -3,7 +3,8 @@
   "appName": "Comeback Golf",
   "webDir": "www",
   "server": {
-    "url": "https://www.comebackgolf.com/start",
+    "url": "https://www.comebackgolf.com",
+    "appStartPath": "/start",
     "errorPath": "error.html"
   },
   "appendUserAgent": "ComebackGolfApp",

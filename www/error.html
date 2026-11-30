@@ -1,7 +1,8 @@
 <!doctype html>
-<!-- Shown by Capacitor (server.errorPath) when the web app cannot be loaded:
-     typically the very first launch without a connection, before the service
-     worker has stored anything. It has no access to Capacitor plugins. -->
+<!-- Shown by Capacitor (server.errorPath) when the web app cannot be loaded: the
+     very first launch without a connection, before the service worker has stored
+     anything, or an error of the server or of Cloudflare (a 5xx, a block). Hence the
+     neutral text. It has no access to Capacitor plugins. -->
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
@@ -54,15 +55,15 @@
   </head>
   <body>
     <div class="icon" aria-hidden="true">⛳</div>
-    <h1 id="titulo">Sin conexión</h1>
-    <p id="texto">Comprueba tu conexión a internet e inténtalo de nuevo.</p>
+    <h1 id="titulo">No se ha podido cargar Comeback Golf</h1>
+    <p id="texto">Comprueba tu conexión a internet e inténtalo de nuevo en unos segundos.</p>
     <button id="reintentar" type="button">Reintentar</button>
     <script>
       if (!navigator.language.toLowerCase().startsWith('es')) {
         document.documentElement.lang = 'en';
-        document.getElementById('titulo').textContent = 'No connection';
+        document.getElementById('titulo').textContent = 'Comeback Golf could not load';
         document.getElementById('texto').textContent =
-          'Check your internet connection and try again.';
+          'Check your internet connection and try again in a few seconds.';
         document.getElementById('reintentar').textContent = 'Try again';
       }
       document.getElementById('reintentar').addEventListener('click', function () {
