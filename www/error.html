@@ -92,7 +92,14 @@
       document
         .getElementById('reintentar')
         .addEventListener('click', function () {
-          window.location.href = 'https://www.comebackgolf.com/start';
+          // Capacitor shows this page after the load that failed, which stays in the
+          // history: going back retries exactly that page without stacking entries.
+          // With no history, the start of the app, replacing this page
+          if (window.history.length > 1) {
+            window.history.back();
+          } else {
+            window.location.replace('https://www.comebackgolf.com/start');
+          }
         });
     </script>
   </body>

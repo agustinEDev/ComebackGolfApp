@@ -32,6 +32,15 @@ public class BlockedPluginsTest {
     }
 
     @Test
+    public void everyWebViewMethodIsRejected() {
+        BlockedWebViewPlugin plugin = new BlockedWebViewPlugin();
+        rechaza(plugin::setServerAssetPath);
+        rechaza(plugin::setServerBasePath);
+        rechaza(plugin::getServerBasePath);
+        rechaza(plugin::persistServerBasePath);
+    }
+
+    @Test
     public void everyCookiesMethodIsRejected() {
         BlockedCookiesPlugin plugin = new BlockedCookiesPlugin();
         rechaza(plugin::getCookies);

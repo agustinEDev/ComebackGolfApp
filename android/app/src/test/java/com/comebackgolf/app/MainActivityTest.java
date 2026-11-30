@@ -39,12 +39,29 @@ public class MainActivityTest {
         MainActivity actividad = arranca().get();
         assertTrue(actividad.getBridge().getPlugin("CapacitorHttp").getInstance() instanceof BlockedHttpPlugin);
         assertTrue(actividad.getBridge().getPlugin("CapacitorCookies").getInstance() instanceof BlockedCookiesPlugin);
+        assertTrue(actividad.getBridge().getPlugin("WebView").getInstance() instanceof BlockedWebViewPlugin);
     }
 
     @Test
-    public void theCookiesJavaScriptInterfaceIsRemoved() {
+    public void theCoreJavaScriptInterfacesAreRemoved() {
         WebView webView = arranca().get().getBridge().getWebView();
         assertNull(shadowOf(webView).getJavascriptInterface("CapacitorCookiesAndroidInterface"));
+        assertNull(shadowOf(webView).getJavascriptInterface("CapacitorHttpAndroidInterface"));
+    }
+
+    @Test
+    public void backLeavesTheAppFromTheErrorPage() {
+        // Going back would retry the load that failed and show the error page again
+        MainActivity actividad = arranca().get();
+        WebView webView = actividad.getBridge().getWebView();
+        webView.loadUrl(actividad.getBridge().getErrorUrl());
+        shadowOf(webView).setCanGoBack(true);
+        int antes = shadowOf(webView).getGoBackInvocations();
+
+        actividad.getOnBackPressedDispatcher().onBackPressed();
+
+        assertEquals(antes, shadowOf(webView).getGoBackInvocations());
+        assertTrue(actividad.isFinishing());
     }
 
     @Test

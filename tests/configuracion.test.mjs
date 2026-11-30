@@ -28,12 +28,16 @@ test('the app starts where the installed web app starts', () => {
   assert.equal(config.server.appStartPath, '/start');
 });
 
-test('the error page exists and retries at the start path', () => {
+test('the error page exists and retries without stacking history', () => {
   assert.ok(existsSync(`${raiz}www/${config.server.errorPath}`));
+  const pagina = lee(`www/${config.server.errorPath}`);
+  // Back retries the failed load; with no history, the start path replaces the page
+  assert.match(pagina, /window\.history\.back\(\)/);
   assert.match(
-    lee(`www/${config.server.errorPath}`),
-    /comebackgolf\.com\/start'/,
+    pagina,
+    /location\.replace\('https:\/\/www\.comebackgolf\.com\/start'\)/,
   );
+  assert.doesNotMatch(pagina, /location\.href\s*=/);
 });
 
 test('no cleartext, mixed content or extra navigation', () => {
@@ -114,6 +118,7 @@ const metodos = (codigo) =>
 for (const [nuestro, suyo, nombre] of [
   ['BlockedHttpPlugin', 'CapacitorHttp', 'CapacitorHttp'],
   ['BlockedCookiesPlugin', 'CapacitorCookies', 'CapacitorCookies'],
+  ['BlockedWebViewPlugin', 'WebView', 'WebView'],
 ]) {
   test(`${nuestro} replaces every method of the core ${suyo}`, () => {
     const codigo = lee(`${PAQUETE}/${nuestro}.java`);
@@ -129,14 +134,24 @@ for (const [nuestro, suyo, nombre] of [
 test('the blocking plugins are registered before the bridge starts', () => {
   const actividad = lee(`${PAQUETE}/MainActivity.java`);
   const inicio = actividad.indexOf('super.onCreate');
-  for (const clase of ['BlockedHttpPlugin', 'BlockedCookiesPlugin']) {
+  for (const clase of [
+    'BlockedHttpPlugin',
+    'BlockedCookiesPlugin',
+    'BlockedWebViewPlugin',
+  ]) {
     const registro = actividad.indexOf(`registerPlugin(${clase}.class)`);
     assert.ok(registro > -1 && registro < inicio, clase);
   }
-  assert.match(
-    actividad,
-    /removeJavascriptInterface\("CapacitorCookiesAndroidInterface"\)/,
-  );
+  for (const interfaz of [
+    'CapacitorCookiesAndroidInterface',
+    'CapacitorHttpAndroidInterface',
+  ]) {
+    assert.match(
+      actividad,
+      new RegExp(`removeJavascriptInterface\\("${interfaz}"\\)`),
+      interfaz,
+    );
+  }
 });
 
 test('signing material is never tracked', () => {

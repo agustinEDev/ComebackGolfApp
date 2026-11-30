@@ -5,28 +5,35 @@ import android.webkit.CookieManager;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
+import java.util.Objects;
 
 public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        // Registered before the bridge starts, they replace the core plugins of the
-        // same name (see each class for why)
+        // The bridge loads its core plugins first and then these, which replace the
+        // core ones of the same name: from then on every call from JavaScript reaches
+        // a blocking plugin (see each class for why)
         registerPlugin(BlockedHttpPlugin.class);
         registerPlugin(BlockedCookiesPlugin.class);
+        registerPlugin(BlockedWebViewPlugin.class);
         super.onCreate(savedInstanceState);
 
-        // The core cookies plugin also exposes a JavaScript interface of its own,
-        // outside the plugin calls, that writes cookies for any domain
-        bridge.getWebView().removeJavascriptInterface("CapacitorCookiesAndroidInterface");
+        // The core plugins were loaded all the same, and two of them added JavaScript
+        // interfaces of their own, outside the plugin calls: the cookies one writes
+        // cookies for any domain. Removed before the first page loads
+        WebView webView = bridge.getWebView();
+        webView.removeJavascriptInterface("CapacitorCookiesAndroidInterface");
+        webView.removeJavascriptInterface("CapacitorHttpAndroidInterface");
 
-        // Back goes back in the web app, as in a browser; on its first screen it
-        // leaves the app, as Android expects
+        // Back goes back in the web app, as in a browser; on its first screen, and on
+        // the error page, it leaves the app, as Android expects. Going back from the
+        // error page would retry the load that failed and show the page again
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                WebView webView = bridge.getWebView();
-                if (webView.canGoBack()) {
+                boolean enLaPaginaDeError = Objects.equals(bridge.getErrorUrl(), webView.getUrl());
+                if (webView.canGoBack() && !enLaPaginaDeError) {
                     webView.goBack();
                 } else {
                     setEnabled(false);
