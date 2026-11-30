@@ -8,5 +8,6 @@
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.3"
-  }
+  },
+  "license": "UNLICENSED"
 }
