@@ -7,6 +7,17 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 ## [Unreleased]
 
 ### Added
+- The Android app: a Capacitor 8 shell that loads the published web app at `/start`,
+  with «ComebackGolf» under the icon, a local page when the first launch has no
+  network, and the back button going back in the web app (and leaving it from the
+  error page).
+- Hardening from an independent security review: the native bridge limited to the
+  main frame of the web app, the core HTTP, cookies and WebView plugins replaced by
+  plugins that reject every call, their JavaScript interfaces removed, no backup or
+  device transfer of app data, only the launcher activity exported, the FileProvider
+  limited to the cache and the camera photos, and foreground location for the hole map.
+- Configuration tests and Robolectric tests with a JaCoCo coverage gate, all of them
+  mutation-checked; Prettier and ESLint.
 
 - CI with the same gates as the web and API repositories: signed commits; secret
   scanning (TruffleHog, gitleaks with its self-test, and a guard against signing keys
