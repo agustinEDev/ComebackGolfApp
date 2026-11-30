@@ -1,4 +1,5 @@
 apply plugin: 'com.android.application'
+apply plugin: 'jacoco'
 
 android {
     namespace = "com.comebackgolf.app"
@@ -16,9 +17,25 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // JaCoCo coverage of the Robolectric unit tests
+            enableUnitTestCoverage true
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+    testOptions {
+        unitTests {
+            // Robolectric needs the merged resources, assets and manifest
+            includeAndroidResources = true
+            all {
+                jacoco {
+                    includeNoLocationClasses = true
+                    excludes = ['jdk.internal.*']
+                }
+            }
         }
     }
 }
@@ -36,12 +53,51 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
-    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
-    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    testImplementation "org.robolectric:robolectric:4.18.1"
+    testImplementation "org.mockito:mockito-core:5.24.0"
     implementation project(':capacitor-cordova-android-plugins')
 }
 
 apply from: 'capacitor.build.gradle'
+
+// Coverage of the app's own code: the classes Android generates are left out
+def coberturaDeLaApp = [
+    classDirectories: fileTree(dir: layout.buildDirectory.dir('intermediates/javac/debug/compileDebugJavaWithJavac/classes'),
+        includes: ['com/comebackgolf/app/**'],
+        excludes: ['**/R.class', '**/R$*.class', '**/BuildConfig.class']),
+    executionData: fileTree(dir: layout.buildDirectory, includes: ['outputs/unit_test_code_coverage/debugUnitTest/*.exec']),
+]
+
+tasks.register('jacocoTestReport', JacocoReport) {
+    dependsOn 'testDebugUnitTest'
+    classDirectories.setFrom(coberturaDeLaApp.classDirectories)
+    sourceDirectories.setFrom(files('src/main/java'))
+    executionData.setFrom(coberturaDeLaApp.executionData)
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
+
+// The same kind of gate as the web app's coverage thresholds
+tasks.register('jacocoTestCoverageVerification', JacocoCoverageVerification) {
+    dependsOn 'jacocoTestReport'
+    classDirectories.setFrom(coberturaDeLaApp.classDirectories)
+    sourceDirectories.setFrom(files('src/main/java'))
+    executionData.setFrom(coberturaDeLaApp.executionData)
+    violationRules {
+        rule {
+            limit {
+                counter = 'LINE'
+                minimum = 0.90
+            }
+            limit {
+                counter = 'BRANCH'
+                minimum = 0.90
+            }
+        }
+    }
+}
 
 try {
     def servicesJSON = file('google-services.json')
