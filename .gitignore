@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+
+# macOS
+.DS_Store
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/captures/
+android/.idea/
+*.iml
+
+# Signing material: NEVER in the repository
+*.jks
+*.keystore
+keystore.properties
+*.p8
+*.p12
+*.mobileprovision
+
+# iOS
+ios/App/Pods/
+ios/App/build/
+ios/DerivedData/
+xcuserdata/
+
+# Local environment
+.env
+.env.*
