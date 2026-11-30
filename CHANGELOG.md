@@ -6,14 +6,6 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 
 ## [Unreleased]
 
-### Security
-- The build tooling resolves fixed versions for the advisories Dependabot reported
-  once the Gradle dependency graph reached GitHub (Netty, Bouncy Castle, Guava,
-  Protobuf, jdom2, jose4j, commons-compress and org.json, through the Android Gradle
-  Plugin, lint, its test platform and the unit tests): one rule in
-  `android/versiones-corregidas.gradle` raises them in every configuration of every
-  project. None of them is in the APK. Gradle 8.14.3 → 8.14.4, with its checksum.
-
 ### Added
 - The brand icon and launch screen (light and dark), the same as the installed web
   app, and a README presenting the app.
@@ -44,3 +36,13 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 - Dependabot for npm, Gradle, the licence tool and GitHub Actions, with a seven-day
   cooldown.
 - Issue templates, the security policy and the branch protection documentation.
+
+### Security
+- The build tooling resolves fixed versions for the advisories Dependabot reported
+  once the Gradle dependency graph reached GitHub (Netty, Bouncy Castle, Guava,
+  Protobuf, jdom2, jose4j, commons-compress and org.json, through the Android Gradle
+  Plugin, lint, its test platform and the unit tests): one rule in
+  `android/versiones-corregidas.gradle` raises them in every configuration of every
+  project except the app's own classpaths, and `comprobarVersionesCorregidas` fails
+  in the CI if any of them resolves below its fixed version anywhere. None of them is
+  in the APK. Gradle 8.14.3 → 8.14.4, with its checksum.

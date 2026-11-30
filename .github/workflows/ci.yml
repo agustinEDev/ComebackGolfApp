@@ -458,14 +458,16 @@ jobs:
         if: ${{ !cancelled() && steps.hay.outputs.android == 'true' }}
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
-      # Robolectric unit tests of the native code, with a JaCoCo coverage threshold.
+      # Robolectric unit tests of the native code, with a JaCoCo coverage threshold,
+      # and the check that every build tooling library resolves to its fixed version
+      # (android/versiones-corregidas.gradle).
       # JaCoCo skips its tasks when there is no execution data, which would pass
       # without measuring anything: the data file must exist
       - name: Android unit tests and coverage
         if: ${{ !cancelled() && steps.hay.outputs.android == 'true' }}
         run: |
           npx --no-install cap sync android
-          cd android && ./gradlew testDebugUnitTest jacocoTestCoverageVerification --no-daemon --console=plain
+          cd android && ./gradlew testDebugUnitTest jacocoTestCoverageVerification comprobarVersionesCorregidas --no-daemon --console=plain
           ls app/build/outputs/unit_test_code_coverage/debugUnitTest/*.exec >/dev/null 2>&1 || {
             echo "::error::No coverage data: the unit tests did not run"; exit 1
           }
