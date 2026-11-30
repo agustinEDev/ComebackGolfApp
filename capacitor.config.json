@@ -1,0 +1,14 @@
+{
+  "appId": "com.comebackgolf.app",
+  "appName": "Comeback Golf",
+  "webDir": "www",
+  "server": {
+    "url": "https://www.comebackgolf.com",
+    "errorPath": "error.html"
+  },
+  "appendUserAgent": "ComebackGolfApp",
+  "backgroundColor": "#f8f7f2",
+  "android": {
+    "allowMixedContent": false
+  }
+}
