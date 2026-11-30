@@ -14,7 +14,8 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
   Dependency Review; the Gradle dependency graph for Dependabot; outdated
   dependencies; Semgrep (OWASP Top 10, Java, JavaScript and MobSF rules); lint; tests
   with a coverage threshold; the debug and release builds with checks on the release
-  manifest; and the PR title check, with its fix for Dependabot titles.
+  manifest (debuggable, backup, cleartext); and the PR title check in its own workflow, with its fix for Dependabot
+  titles.
 - Supply-chain guards with their own tests: actions pinned by SHA with their version,
   the TruffleHog image aligned with its action, no `pull_request_target`, no persisted
   credentials, the Gradle wrapper validated before it runs, and no `npx` download.

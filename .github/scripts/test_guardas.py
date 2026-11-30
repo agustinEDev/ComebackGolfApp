@@ -101,6 +101,61 @@ class TestSinMaterialDeFirma(unittest.TestCase):
     def test_a_key_deleted_later_still_fails(self):
         self.assertEqual(self.falla_con("android/upload.jks", borrado_despues=True), 1)
 
+    def test_a_key_added_in_a_merge_and_deleted_later_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            carpeta = Path(d)
+            self.repo(carpeta)
+            self.commit(carpeta, "README.md")
+            subprocess.run(["git", "checkout", "-qb", "rama"], cwd=carpeta, check=True)
+            self.commit(carpeta, "a.txt")
+            subprocess.run(["git", "checkout", "-q", "-"], cwd=carpeta, check=True)
+            self.commit(carpeta, "b.txt")
+            # The key only enters in the merge commit itself
+            subprocess.run(["git", "merge", "-q", "--no-commit", "--no-ff", "rama"], cwd=carpeta, check=True)
+            crea(carpeta, "upload.jks")
+            subprocess.run(["git", "add", "upload.jks"], cwd=carpeta, check=True)
+            subprocess.run(["git", "commit", "-qm", "merge"], cwd=carpeta, check=True)
+            # ...and leaves in another merge: no ordinary commit ever names it
+            subprocess.run(["git", "checkout", "-qb", "otra"], cwd=carpeta, check=True)
+            self.commit(carpeta, "c.txt")
+            subprocess.run(["git", "checkout", "-q", "-"], cwd=carpeta, check=True)
+            self.commit(carpeta, "d.txt")
+            subprocess.run(["git", "merge", "-q", "--no-commit", "--no-ff", "otra"], cwd=carpeta, check=True)
+            subprocess.run(["git", "rm", "-q", "upload.jks"], cwd=carpeta, check=True)
+            subprocess.run(["git", "commit", "-qm", "merge 2"], cwd=carpeta, check=True)
+            self.assertEqual(ejecuta("sin_material_de_firma.sh", carpeta).returncode, 1)
+
+    def test_a_service_account_key_with_a_generated_name_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            carpeta = Path(d)
+            self.repo(carpeta)
+            (carpeta / "api-6481-xyz.json").write_text('{"type": "service_account", "private_key": "x"}')
+            subprocess.run(["git", "add", "."], cwd=carpeta, check=True)
+            subprocess.run(["git", "commit", "-qm", "clave"], cwd=carpeta, check=True)
+            self.assertEqual(ejecuta("sin_material_de_firma.sh", carpeta).returncode, 1)
+
+    def test_an_ordinary_json_passes(self):
+        with tempfile.TemporaryDirectory() as d:
+            carpeta = Path(d)
+            self.repo(carpeta)
+            (carpeta / "capacitor.config.json").write_text('{"appId": "com.comebackgolf.app"}')
+            subprocess.run(["git", "add", "."], cwd=carpeta, check=True)
+            subprocess.run(["git", "commit", "-qm", "config"], cwd=carpeta, check=True)
+            self.assertEqual(ejecuta("sin_material_de_firma.sh", carpeta).returncode, 0)
+
+    def test_service_account_metadata_without_a_private_key_passes(self):
+        with tempfile.TemporaryDirectory() as d:
+            carpeta = Path(d)
+            self.repo(carpeta)
+            (carpeta / "cuenta.json").write_text('{"type": "service_account", "client_email": "x@example.com"}')
+            subprocess.run(["git", "add", "."], cwd=carpeta, check=True)
+            subprocess.run(["git", "commit", "-qm", "metadata"], cwd=carpeta, check=True)
+            self.assertEqual(ejecuta("sin_material_de_firma.sh", carpeta).returncode, 0)
+
+    def test_outside_a_repository_it_fails_instead_of_passing(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertNotEqual(ejecuta("sin_material_de_firma.sh", Path(d)).returncode, 0)
+
     def test_ordinary_files_pass(self):
         for ruta in ("package.json", "android/gradle.properties", "capacitor.config.json"):
             with self.subTest(ruta=ruta):

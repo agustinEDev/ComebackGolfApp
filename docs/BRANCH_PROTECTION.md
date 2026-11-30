@@ -13,7 +13,7 @@ them is reviewed like any other.
 - Required checks, from `.github/workflows/ci.yml`: 🔏 Signed commits, 🔐 Secret
   Scanning, 🔒 npm audit, 📜 License Compliance, 🔎 Dependency Review, 📦 Outdated
   deps, 🛡️ OWASP (Semgrep), 🔍 Lint, 🧪 Tests + coverage and 🏗️ Build. On `main` also
-  📝 Conventional Commits Check. CodeQL is added once its analyses have run on the
+  📝 Conventional Commits Check (`.github/workflows/pr-title.yml`). CodeQL is added once its analyses have run on the
   branch: a required check that never reports blocks every pull request.
 - On `main` the branch must be up to date with its base before merging, and every
   review conversation must be resolved.
@@ -30,8 +30,8 @@ published version always points at the same commit.
   graph through the «🐘 Gradle dependency graph» job on every push to `develop` and
   `main`.
 - Private vulnerability reporting (see `SECURITY.md`).
-- CodeQL default setup: GitHub Actions from the start; Java/Kotlin once the Android
-  project is in `develop`, because default setup only offers the languages it finds.
+- CodeQL default setup, for the languages it finds in `develop`: GitHub Actions once
+  these workflows are merged, Java/Kotlin once the Android project is.
 - Actions must be pinned to a full-length commit SHA.
 
 ## While the app code is not in `develop`

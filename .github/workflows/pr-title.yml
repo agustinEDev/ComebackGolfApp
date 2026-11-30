@@ -1,0 +1,41 @@
+name: PR title
+
+# On its own, so editing the title checks it again without running the whole CI.
+# Dependabot titles are capitalised by auto-fix-pr-title.yml, but an edit made with
+# the GITHUB_TOKEN does not trigger workflows: if this check ran before the fix, push
+# a commit or re-run the job (as in the web repository).
+on:
+  pull_request:
+    branches: [develop, main]
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-title:
+    name: 📝 Conventional Commits Check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Check PR title
+        uses: amannn/action-semantic-pull-request@c5e23b7e584519ee15caa684cf60d056aa9f035f # v6.1.3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: |
+            feat
+            fix
+            docs
+            style
+            refactor
+            perf
+            test
+            build
+            ci
+            chore
+            revert
+          requireScope: false
+          subjectPattern: ^[A-Z].+$
