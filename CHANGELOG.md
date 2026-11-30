@@ -7,6 +7,8 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 ## [Unreleased]
 
 ### Added
+- The brand icon and launch screen (light and dark), the same as the installed web
+  app, and a README presenting the app.
 - The Android app: a Capacitor 8 shell that loads the published web app at `/start`,
   with «ComebackGolf» under the icon, a local page when the first launch has no
   network, and the back button going back in the web app (and leaving it from the
@@ -15,7 +17,8 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
   main frame of the web app, the core HTTP, cookies and WebView plugins replaced by
   plugins that reject every call, their JavaScript interfaces removed, no backup or
   device transfer of app data, only the launcher activity exported, the FileProvider
-  limited to the cache and the camera photos, and foreground location for the hole map.
+  limited to the cache and the camera photos, and foreground location for the hole
+  map.
 - Configuration tests and Robolectric tests with a JaCoCo coverage gate, all of them
   mutation-checked; Prettier and ESLint.
 

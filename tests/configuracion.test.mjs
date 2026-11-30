@@ -174,3 +174,20 @@ test('signing material is never tracked', () => {
     assert.ok(ignorados.includes(patron), patron);
   }
 });
+
+test('the adaptive icon has a full-bleed Acid Lime background', () => {
+  // capacitor-assets rewrites these files with an inset bitmap background, which
+  // leaves a transparent ring on launchers that move or enlarge the layers
+  for (const icono of ['ic_launcher', 'ic_launcher_round']) {
+    const xml = lee(`android/app/src/main/res/mipmap-anydpi-v26/${icono}.xml`);
+    assert.match(
+      xml,
+      /<background android:drawable="@color\/ic_launcher_background" \/>/,
+      icono,
+    );
+  }
+  assert.match(
+    lee('android/app/src/main/res/values/ic_launcher_background.xml'),
+    /<color name="ic_launcher_background">#DDF478<\/color>/i,
+  );
+});
