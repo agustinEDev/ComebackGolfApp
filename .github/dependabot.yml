@@ -1,0 +1,41 @@
+version: 2
+updates:
+  # GitFlow: dependabot → develop → release → main. Every ecosystem waits 7 days
+  # before proposing a fresh version (poisoned packages are pulled within days);
+  # security updates do not wait
+  - package-ecosystem: npm
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+    cooldown:
+      default-days: 7
+    groups:
+      capacitor:
+        patterns:
+          - "@capacitor/*"
+    labels: [dependencies]
+
+  - package-ecosystem: gradle
+    directory: /android
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+    cooldown:
+      default-days: 7
+    labels: [dependencies]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+    cooldown:
+      default-days: 7
+    labels: [dependencies]

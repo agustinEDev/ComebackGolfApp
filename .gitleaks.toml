@@ -1,0 +1,8 @@
+# gitleaks configuration of the app. TruffleHog only reports what it can verify
+# against the provider (--only-verified); gitleaks, with its default rules, covers
+# generic secrets: private keys, passwords in URLs, own tokens. The self-test of the
+# CI step checks that this configuration does find something.
+title = "ComebackGolfApp - Gitleaks"
+
+[extend]
+useDefault = true

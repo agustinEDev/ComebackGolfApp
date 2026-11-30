@@ -30,3 +30,6 @@ xcuserdata/
 # Local environment
 .env
 .env.*
+
+# Python bytecode (the CI scripts tests)
+__pycache__/
