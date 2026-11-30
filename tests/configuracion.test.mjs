@@ -102,10 +102,16 @@ test('only the launcher activity is exported', () => {
   assert.match(manifiesto, /android:name="android.intent.category.LAUNCHER"/);
 });
 
-test('the FileProvider only shares the cache', () => {
+test('the FileProvider only shares the cache and the camera photos', () => {
   const rutas = lee('android/app/src/main/res/xml/file_paths.xml');
-  const elementos = [...rutas.matchAll(/<([a-z-]+-path)\b/g)].map((m) => m[1]);
-  assert.deepEqual(elementos, ['cache-path']);
+  const elementos = [
+    ...rutas.matchAll(/<([a-z-]+-path)\b[^>]*\bpath="([^"]*)"/g),
+  ].map((m) => `${m[1]} ${m[2]}`);
+  // The camera of the WebView's file picker writes to getExternalFilesDir(Pictures)
+  assert.deepEqual(elementos, [
+    'cache-path .',
+    'external-files-path Pictures/',
+  ]);
   assert.match(manifiesto, /<provider[\s\S]*?android:exported="false"/);
 });
 

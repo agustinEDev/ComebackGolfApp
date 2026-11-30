@@ -15,7 +15,7 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
   main frame of the web app, the core HTTP, cookies and WebView plugins replaced by
   plugins that reject every call, their JavaScript interfaces removed, no backup or
   device transfer of app data, only the launcher activity exported, the FileProvider
-  limited to the cache, and foreground location for the hole map.
+  limited to the cache and the camera photos, and foreground location for the hole map.
 - Configuration tests and Robolectric tests with a JaCoCo coverage gate, all of them
   mutation-checked; Prettier and ESLint.
 

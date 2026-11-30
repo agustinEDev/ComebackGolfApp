@@ -19,6 +19,12 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BlockedWebViewPlugin.class);
         super.onCreate(savedInstanceState);
 
+        // Without a working system WebView, Capacitor shows its «no WebView» screen and
+        // creates no bridge: there is nothing to harden, and that screen must stay
+        if (bridge == null) {
+            return;
+        }
+
         // The core plugins were loaded all the same, and two of them added JavaScript
         // interfaces of their own, outside the plugin calls: the cookies one writes
         // cookies for any domain. Removed before the first page loads
