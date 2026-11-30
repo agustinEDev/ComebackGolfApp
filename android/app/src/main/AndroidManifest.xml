@@ -11,6 +11,12 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
+        <!-- Exported because it is the launcher activity: Android requires it for an
+             activity with an intent filter, and the launcher could not open the app
+             otherwise. Another app can only open Comeback Golf, as the icon does: the
+             activity reads nothing from the Intent (no deep links). Revisit this if it
+             ever does. -->
+        <!-- nosemgrep: java.android.security.exported_activity.exported_activity -->
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
             android:name=".MainActivity"
