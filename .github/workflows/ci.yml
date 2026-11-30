@@ -21,9 +21,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.ref }}
-  # A newer push to a PR replaces its running check. Pushes are never cancelled: each
-  # one checks the signatures and secrets of its own range of commits
+  # A newer push to a PR replaces its running check. Each push to a branch has its own
+  # group (its SHA): none is cancelled or replaced while queued, so every push checks
+  # the signatures and secrets of its own range of commits
+  group: ci-${{ github.event_name }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -74,7 +75,7 @@ jobs:
       # the repository: whoever has them can publish updates as Comeback Golf. The whole
       # history is checked: a binary keystore deleted later is still published
       - name: No signing material in the repository or its history
-        run: bash .github/scripts/sin_material_de_firma.sh
+        run: python3 .github/scripts/sin_material_de_firma.py
 
       - name: TruffleHog OSS
         uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1

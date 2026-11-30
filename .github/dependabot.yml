@@ -3,7 +3,7 @@ updates:
   # GitFlow: dependabot → develop → release → main. Every ecosystem waits 7 days
   # before proposing a fresh version (poisoned packages are pulled within days);
   # security updates do not wait. The prefix gives Conventional Commits titles, which
-  # auto-fix-pr-title.yml capitalises for the PR title check
+  # pr-title.yml capitalises before checking them
   - package-ecosystem: npm
     directory: /
     target-branch: develop
