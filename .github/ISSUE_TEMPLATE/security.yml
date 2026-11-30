@@ -1,0 +1,38 @@
+name: '🔒 Security'
+description: 'Hardening de seguridad (uso interno). Una vulnerabilidad se reporta en privado: Security → Report a vulnerability'
+title: '[Security]: '
+labels: ['type:security']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **No publiques vulnerabilidades en este formulario.** El repositorio es público: una vulnerabilidad se reporta en privado, en Security → Report a vulnerability.
+  - type: textarea
+    id: description
+    attributes:
+      label: Descripción del hardening propuesto
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impacto / componente afectado
+    validations:
+      required: true
+  - type: textarea
+    id: remediation
+    attributes:
+      label: Propuesta de solución
+    validations:
+      required: false
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Prioridad
+      description: Quien haga el triaje pondrá la etiqueta priority:P0/P1/P2 que corresponda
+      options:
+        - P0 — Crítico
+        - P1 — Alto
+        - P2 — Normal
+    validations:
+      required: true
