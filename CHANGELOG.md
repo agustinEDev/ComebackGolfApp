@@ -40,8 +40,8 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 ### Security
 - The build tooling resolves fixed versions for the advisories Dependabot reported
   once the Gradle dependency graph reached GitHub (Netty, Bouncy Castle, Guava,
-  Protobuf, jdom2, jose4j, commons-compress and org.json, through the Android Gradle
-  Plugin, lint, its test platform and the unit tests): one rule in
+  Protobuf, jdom2, jose4j, commons-compress, commons-lang3 and org.json, through the
+  Android Gradle Plugin, lint, its test platform and the unit tests): one rule in
   `android/versiones-corregidas.gradle` raises them in every configuration of every
   project except the app's own classpaths, and `comprobarVersionesCorregidas` fails
   in the CI if any of them resolves below its fixed version anywhere. None of them is
