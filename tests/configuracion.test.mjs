@@ -191,3 +191,26 @@ test('the adaptive icon has a full-bleed Acid Lime background', () => {
     /<color name="ic_launcher_background">#DDF478<\/color>/i,
   );
 });
+
+test('the build tooling keeps its fixed versions and Gradle 8.14.4', () => {
+  // Every project resolves the tooling through this rule (Dependabot advisories)
+  assert.match(
+    lee('android/settings.gradle'),
+    /^apply from: 'versiones-corregidas\.gradle'$/m,
+  );
+  const regla = lee('android/versiones-corregidas.gradle');
+  assert.match(regla, /gradle\.beforeProject/);
+  assert.match(regla, /buildscript\.configurations\.configureEach/);
+  const wrapper = lee('android/gradle/wrapper/gradle-wrapper.properties');
+  assert.match(wrapper, /gradle-8\.14\.4-all\.zip/);
+  // The official checksum of gradle-8.14.4-all.zip (services.gradle.org)
+  assert.match(
+    wrapper,
+    /^distributionSha256Sum=e571f9dc2cafeabaf6319756838042bb27c3c1aad307d41c1400cb12dec7b9e0$/m,
+  );
+  assert.match(regla, /tasks\.register\('comprobarVersionesCorregidas'/);
+  assert.match(
+    lee('.github/workflows/ci.yml'),
+    /jacocoTestCoverageVerification comprobarVersionesCorregidas/,
+  );
+});

@@ -140,6 +140,8 @@ not merge:
 - 🔍 **Lint**: Prettier, ESLint and Android lint.
 - 🧪 **Tests + coverage**: configuration tests and Robolectric, with a JaCoCo gate of
   90 % lines and branches.
+- 🐘 **Build tooling**: every library of the Gradle tooling resolves to the version
+  that fixes its advisories, or the build fails (`android/versiones-corregidas.gradle`).
 - 🏗️ **Build**: debug and release, with the release manifest checked (not debuggable,
   no backup, no cleartext).
 

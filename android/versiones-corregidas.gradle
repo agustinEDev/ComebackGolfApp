@@ -1,0 +1,146 @@
+/*
+ * Minimum versions with the fixes for the advisories that Dependabot reported on the
+ * build tooling: the Android Gradle Plugin, its internal configurations (lint, the
+ * unified test platform) and the unit test classpath bring old Netty, Bouncy Castle,
+ * Guava, Protobuf, jdom2, jose4j, commons-compress and org.json. They run on every
+ * build, here and in the CI.
+ *
+ * What the rule does, and what it does not:
+ * - It only RAISES a fixed version below the minimum. Dynamic versions and ranges
+ *   (`4.+`, `[3.21,)`, `latest.release`) and versions left to a BOM are not touched,
+ *   and Netty modules with their own numbering (netty-tcnative 2.0.x...) neither.
+ * - Modules already above the minimum keep their version: a family may end up on
+ *   several versions, all of them fixed.
+ * - It never touches the classpaths that end up in the app (`debug`/`release`
+ *   `RuntimeClasspath`/`CompileClasspath`): a change there must be reviewed on its
+ *   own. The `comprobarVersionesCorregidas` task fails if any of these libraries
+ *   resolves below its minimum anywhere, the app included.
+ * - It reaches every configuration of every project and the build script classpath,
+ *   not the settings classpath (pluginManagement) nor detached configurations that a
+ *   plugin may create. A plugin added there needs its own check.
+ *
+ * When Dependabot reports a new advisory on the tooling, its fixed version goes here.
+ */
+
+def minimos = [
+    'io.netty'            : [nombre: ~/^netty-.*/, version: '4.1.137.Final', soloDesde: '4.'],
+    'org.bouncycastle'    : [nombre: ~/^bc(prov|pkix|util|pg|mail|tls)-jdk(18on|15to18)$/, version: '1.85'],
+    'com.google.guava'    : [nombre: ~/^guava$/, version: '33.7.2', sufijo: true],
+    'com.google.protobuf' : [nombre: ~/^protobuf-(java|javalite|kotlin|kotlin-lite|java-util)$/, version: '3.25.5'],
+    'org.jdom'            : [nombre: ~/^jdom2$/, version: '2.0.6.1'],
+    'org.bitbucket.b_c'   : [nombre: ~/^jose4j$/, version: '0.9.6'],
+    'org.apache.commons'  : [nombre: ~/^commons-compress$/, version: '1.26.0'],
+    'org.json'            : [nombre: ~/^json$/, version: '20260719'],
+]
+
+/** Compares the numeric parts of two fixed versions: 4.1.110.Final < 4.1.137.Final. */
+def menor = { String a, String b ->
+    def numeros = { String v -> (v =~ /\d+/).collect { it as long } }
+    def x = numeros(a), y = numeros(b)
+    for (int i = 0; i < Math.max(x.size(), y.size()); i++) {
+        long p = i < x.size() ? x[i] : 0L, q = i < y.size() ? y[i] : 0L
+        if (p != q) return p < q
+    }
+    return false
+}
+
+/** The rule for a module, if it is one of the tooling libraries with a fixed version. */
+def reglaPara = { String grupo, String nombre, String version ->
+    def regla = minimos[grupo]
+    if (regla == null || !(nombre ==~ regla.nombre)) return null
+    // Dynamic versions, ranges and versions left to a BOM are not fixed versions
+    if (!version || version =~ /[+\[\]\(\),]/ || version.startsWith('latest.')) return null
+    if (regla.soloDesde && !version.startsWith(regla.soloDesde)) return null
+    return regla
+}
+
+/** The classpaths that end up in the app: never changed silently. */
+def esDeLaApp = { String configuracion ->
+    configuracion ==~ /(debug|release)(Runtime|Compile)Classpath/
+}
+
+def corrige = { DependencyResolveDetails pedido ->
+    def version = pedido.requested.version
+    def regla = reglaPara(pedido.requested.group, pedido.requested.name, version)
+    if (regla == null || !menor(version, regla.version)) return
+    // Guava publishes -jre and -android flavours: keep the one requested
+    def sufijo = regla.sufijo ? (version =~ /-(jre|android)$/).with { it.find() ? it.group(0) : '-jre' } : ''
+    pedido.useVersion(regla.version + sufijo)
+    pedido.because('Fixed version for a Dependabot advisory (android/versiones-corregidas.gradle)')
+}
+
+gradle.beforeProject { proyecto ->
+    proyecto.buildscript.configurations.configureEach { it.resolutionStrategy.eachDependency(corrige) }
+    proyecto.configurations.configureEach { configuracion ->
+        if (!esDeLaApp(configuracion.name)) {
+            configuracion.resolutionStrategy.eachDependency(corrige)
+        }
+    }
+}
+
+// Resolves every configuration of every project and the build script classpath, and
+// fails if any of these libraries is below its minimum: it proves the rule works, and
+// catches a vulnerable version that reaches the app, where the rule does not act.
+//
+// It is the oracle of the rule, so it shares nothing with it: its own minimums (from
+// the advisories) and its own way of comparing versions. A mistake in the rule above
+// cannot hide itself here.
+def avisos = [
+    [~/^io\.netty:netty-(?!tcnative|jni-util|incubator).*/, '4.1.137.Final'],
+    [~/^org\.bouncycastle:bc(prov|pkix|util|pg|mail|tls)-jdk(18on|15to18)$/, '1.85'],
+    [~/^com\.google\.guava:guava$/, '33.7.2'],
+    [~/^com\.google\.protobuf:protobuf-(java|javalite|kotlin|kotlin-lite|java-util)$/, '3.25.5'],
+    [~/^org\.jdom:jdom2$/, '2.0.6.1'],
+    [~/^org\.bitbucket\.b_c:jose4j$/, '0.9.6'],
+    [~/^org\.apache\.commons:commons-compress$/, '1.26.0'],
+    [~/^org\.json:json$/, '20260719'],
+]
+
+/** Each number padded to 12 digits: plain string order is then version order. */
+def clave = { String v -> (v =~ /\d+/).collect { it.padLeft(12, '0') }.join('.') }
+
+gradle.rootProject { raiz ->
+    raiz.tasks.register('comprobarVersionesCorregidas') {
+        group = 'verification'
+        description = 'Fails if a tooling library resolves below its fixed version'
+        doLast {
+            def fallos = []
+            int revisadas = 0, modulos = 0
+            raiz.allprojects.each { proyecto ->
+                def configuraciones = proyecto.configurations.findAll { it.canBeResolved } +
+                    proyecto.buildscript.configurations.findAll { it.canBeResolved }
+                configuraciones.each { configuracion ->
+                    // Nothing is skipped: a configuration that fails to resolve, or leaves a
+                    // dependency unresolved, could be hiding a vulnerable version
+                    def resueltas
+                    try {
+                        def resultado = configuracion.resolvedConfiguration.lenientConfiguration
+                        resultado.unresolvedModuleDependencies.each { sin ->
+                            fallos << "${proyecto.path} ${configuracion.name}: ${sin.selector} could not be resolved (${sin.problem.message?.readLines()?.first()})"
+                        }
+                        resueltas = resultado.allModuleDependencies
+                    } catch (Exception error) {
+                        fallos << "${proyecto.path} ${configuracion.name}: resolution failed (${error.class.simpleName}: ${error.message?.readLines()?.first()})"
+                        return
+                    }
+                    revisadas++
+                    resueltas.each { m ->
+                        modulos++
+                        def coordenada = "${m.moduleGroup}:${m.moduleName}"
+                        def aviso = avisos.find { coordenada ==~ it[0] }
+                        if (aviso && clave(m.moduleVersion) < clave(aviso[1])) {
+                            fallos << "${proyecto.path} ${configuracion.name}: $coordenada:${m.moduleVersion} < ${aviso[1]}"
+                        }
+                    }
+                }
+            }
+            if (revisadas == 0 || modulos == 0) {
+                throw new GradleException('No configuration was resolved: the check checked nothing')
+            }
+            if (fallos) {
+                throw new GradleException("Tooling libraries below their fixed version, or not resolved:\n" + fallos.unique().join('\n'))
+            }
+            logger.lifecycle("Every tooling library resolves to its fixed version or a newer one ($revisadas configurations, $modulos resolved modules)")
+        }
+    }
+}
