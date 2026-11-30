@@ -1,8 +1,9 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="app_name">Comeback Golf</string>
-    <!-- Name under the launcher icon: "Comeback Golf" does not fit on one line (as short_name in the web manifest) -->
-    <string name="title_activity_main">ComebackGolf</string>
+    <!-- Name under the launcher icon: "Comeback Golf", and even "ComebackGolf", are cut
+         by launchers such as the Pixel one, which fit about ten characters -->
+    <string name="title_activity_main">Comeback</string>
     <string name="package_name">com.comebackgolf.app</string>
     <string name="custom_url_scheme">com.comebackgolf.app</string>
 </resources>

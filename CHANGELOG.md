@@ -10,7 +10,7 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 - The brand icon and launch screen (light and dark), the same as the installed web
   app, and a README presenting the app.
 - The Android app: a Capacitor 8 shell that loads the published web app at `/start`,
-  with «ComebackGolf» under the icon, a local page when the first launch has no
+  with «Comeback» under the icon, a local page when the first launch has no
   network, and the back button going back in the web app (and leaving it from the
   error page).
 - Hardening from an independent security review: the native bridge limited to the

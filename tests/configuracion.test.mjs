@@ -214,3 +214,10 @@ test('the build tooling keeps its fixed versions and Gradle 8.14.4', () => {
     /jacocoTestCoverageVerification comprobarVersionesCorregidas/,
   );
 });
+
+test('the launcher shows «Comeback» and the system «Comeback Golf»', () => {
+  // About ten characters fit under the icon on launchers such as the Pixel one
+  const textos = lee('android/app/src/main/res/values/strings.xml');
+  assert.match(textos, /<string name="title_activity_main">Comeback<\/string>/);
+  assert.match(textos, /<string name="app_name">Comeback Golf<\/string>/);
+});
