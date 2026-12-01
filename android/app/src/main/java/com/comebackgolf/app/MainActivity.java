@@ -1,5 +1,6 @@
 package com.comebackgolf.app;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.webkit.CookieManager;
 import android.webkit.WebView;
@@ -9,6 +10,11 @@ import java.util.Objects;
 
 public class MainActivity extends BridgeActivity {
 
+    // Android recreating the activity after killing the app hands it the Intent it
+    // was first started with. If that was a return from Google, its code is spent
+    private boolean recreada;
+    private boolean creando;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         // The bridge loads its core plugins first and then these, which replace the
@@ -17,7 +23,12 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BlockedHttpPlugin.class);
         registerPlugin(BlockedCookiesPlugin.class);
         registerPlugin(BlockedWebViewPlugin.class);
+        // Not a replacement: how Google's sign-in page opens (see the class)
+        registerPlugin(GoogleEnPestanaPlugin.class);
+        recreada = savedInstanceState != null;
+        creando = true;
         super.onCreate(savedInstanceState);
+        creando = false;
 
         // Without a working system WebView, Capacitor shows its «no WebView» screen and
         // creates no bridge: there is nothing to harden, and that screen must stay
@@ -48,6 +59,24 @@ public class MainActivity extends BridgeActivity {
                 }
             }
         });
+    }
+
+    /**
+     * The only thing the app reads from an Intent: the return from Google's sign-in,
+     * which arrives through the App Link of the manifest (see VueltaDeGoogle). The
+     * bridge also calls this while the activity is created, with the Intent that
+     * started it: that is how the return gets in when the app was not running.
+     */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (bridge == null || (creando && recreada)) {
+            return;
+        }
+        String vuelta = VueltaDeGoogle.de(intent, bridge.getServerUrl());
+        if (vuelta != null) {
+            bridge.getWebView().loadUrl(vuelta);
+        }
     }
 
     /**

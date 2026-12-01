@@ -6,7 +6,10 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
+import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.net.Uri;
+import android.os.Bundle;
 import android.webkit.WebView;
 import org.junit.Before;
 import org.junit.Test;
@@ -91,5 +94,98 @@ public class MainActivityTest {
     public void leavingTheForegroundDoesNotFail() {
         // onPause flushes the cookies off the main thread
         arranca().pause().stop();
+    }
+
+    // The return from Google's sign-in (web ADR-014). What makes an address a
+    // return is VueltaDeGoogleTest's; here, what the activity does with it
+
+    private static final String VUELTA = "https://www.comebackgolf.com/auth/google/app-callback?code=abc&state=login%3Aabc.app";
+
+    private static Intent ver(String direccion) {
+        return new Intent(Intent.ACTION_VIEW, Uri.parse(direccion));
+    }
+
+    private static String cargada(MainActivity actividad) {
+        return shadowOf(actividad.getBridge().getWebView()).getLastLoadedUrl();
+    }
+
+    @Test
+    public void n1AReturnFromGoogleIsLoadedInTheWebView() {
+        ActivityController<MainActivity> controlador = arranca();
+        MainActivity actividad = controlador.get();
+
+        controlador.newIntent(ver(VUELTA));
+
+        assertEquals(VUELTA, cargada(actividad));
+    }
+
+    @Test
+    public void n2AnythingElseDoesNotMoveTheWebView() {
+        ActivityController<MainActivity> controlador = arranca();
+        MainActivity actividad = controlador.get();
+        String antes = cargada(actividad);
+
+        for (Intent otro : new Intent[] {
+            ver("https://www.comebackgolf.com/auth/google/callback?code=abc&state=x"),
+            ver("https://www.comebackgolf.com/profile/edit"),
+            ver("https://atacante.net/auth/google/app-callback?code=abc"),
+            ver("javascript:alert(1)"),
+            ver("file:///data/data/com.comebackgolf.app/shared_prefs/x.xml"),
+            new Intent(Intent.ACTION_MAIN),
+            new Intent(Intent.ACTION_SEND, Uri.parse(VUELTA)),
+        }) {
+            controlador.newIntent(otro);
+            assertEquals(String.valueOf(otro), antes, cargada(actividad));
+        }
+    }
+
+    @Test
+    public void n6TheLauncherIntentLoadsTheStartScreen() {
+        MainActivity actividad = arranca().get();
+
+        assertEquals("https://www.comebackgolf.com/start", cargada(actividad));
+    }
+
+    @Test
+    public void n7StartedByTheReturnTheAppLoadsIt() {
+        // The app was not running: Android starts it with the return
+        MainActivity actividad = Robolectric.buildActivity(MainActivity.class, ver(VUELTA)).setup().get();
+
+        assertEquals(VUELTA, cargada(actividad));
+    }
+
+    @Test
+    public void n8RecreatedWithTheSameReturnItDoesNotLoadItAgain() {
+        // Android killed the app and recreates the activity with the Intent it was
+        // first started with: that code is spent, loading it would only show an error
+        MainActivity actividad = Robolectric
+            .buildActivity(MainActivity.class, ver(VUELTA))
+            .create(new Bundle())
+            .start()
+            .resume()
+            .get();
+
+        assertEquals("https://www.comebackgolf.com/start", cargada(actividad));
+    }
+
+    @Test
+    public void n8RecreatedItStillTakesANewReturn() {
+        ActivityController<MainActivity> controlador = Robolectric
+            .buildActivity(MainActivity.class, ver(VUELTA))
+            .create(new Bundle())
+            .start()
+            .resume();
+
+        controlador.newIntent(ver(VUELTA + "2"));
+
+        assertEquals(VUELTA + "2", cargada(controlador.get()));
+    }
+
+    @Test
+    public void theGooglePluginDoesNotReplaceACoreOne() {
+        MainActivity actividad = arranca().get();
+        assertTrue(actividad.getBridge().getPlugin("GoogleEnPestana").getInstance() instanceof GoogleEnPestanaPlugin);
+        // And the blocking ones are still the ones answering
+        assertTrue(actividad.getBridge().getPlugin("WebView").getInstance() instanceof BlockedWebViewPlugin);
     }
 }

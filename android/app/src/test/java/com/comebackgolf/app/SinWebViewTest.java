@@ -4,10 +4,13 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
+import android.content.Intent;
+import android.net.Uri;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.android.controller.ActivityController;
 
 /**
  * Without a working system WebView, inflating the bridge layout throws: Capacitor
@@ -35,5 +38,18 @@ public class SinWebViewTest {
         assertNull(actividad.getBridge());
         assertNotNull(actividad.findViewById(android.R.id.content));
         assertFalse(actividad.isFinishing());
+    }
+
+    @Test
+    public void withoutAWebViewAReturnFromGoogleDoesNotCrash() {
+        // There is no bridge to load it in
+        ActivityController<SinWebView> controlador = Robolectric.buildActivity(SinWebView.class).setup();
+
+        controlador.newIntent(
+            new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.comebackgolf.com/auth/google/app-callback?code=a"))
+        );
+
+        assertNull(controlador.get().getBridge());
+        assertFalse(controlador.get().isFinishing());
     }
 }

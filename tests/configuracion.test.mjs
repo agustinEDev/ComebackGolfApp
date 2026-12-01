@@ -221,3 +221,85 @@ test('the launcher shows «Comeback» and the system «Comeback Golf»', () => {
   assert.match(textos, /<string name="title_activity_main">Comeback<\/string>/);
   assert.match(textos, /<string name="app_name">Comeback Golf<\/string>/);
 });
+
+// The return from Google's sign-in (web ADR-014)
+
+/** Every <intent-filter> of the manifest, with its attributes and its body. */
+const filtros = [
+  ...manifiesto.matchAll(/<intent-filter([^>]*)>([\s\S]*?)<\/intent-filter>/g),
+].map((m) => ({ atributos: m[1], cuerpo: m[2] }));
+
+test('the app claims the return from Google, verified, and nothing else of the site', () => {
+  const deVer = filtros.filter((f) =>
+    f.cuerpo.includes('android.intent.action.VIEW'),
+  );
+  // One App Link: every other address of the site stays in the browser
+  assert.equal(deVer.length, 1);
+  const [vuelta] = deVer;
+  assert.match(vuelta.atributos, /android:autoVerify="true"/);
+  for (const categoria of ['DEFAULT', 'BROWSABLE']) {
+    assert.match(
+      vuelta.cuerpo,
+      new RegExp(`android.intent.category.${categoria}"`),
+    );
+  }
+  const datos = [...vuelta.cuerpo.matchAll(/<data\b([^>]*)\/>/g)].map((m) =>
+    Object.fromEntries(
+      [...m[1].matchAll(/android:(\w+)="([^"]*)"/g)].map((a) => [a[1], a[2]]),
+    ),
+  );
+  // An exact path: `pathPrefix` or `pathPattern` would claim more than the return
+  assert.deepEqual(datos, [
+    {
+      scheme: 'https',
+      host: new URL(config.server.url).host,
+      path: '/auth/google/app-callback',
+    },
+  ]);
+});
+
+test('the app does not claim the return address of the web', () => {
+  // Android hands a claimed address to the app for everyone: also for whoever signs
+  // in from the browser on a phone with the app, whose state the app does not have
+  assert.doesNotMatch(manifiesto, /"\/auth\/google\/callback"/);
+  assert.doesNotMatch(
+    manifiesto,
+    /android:(pathPrefix|pathPattern|pathAdvancedPattern|pathSuffix)=/,
+  );
+});
+
+test('the claimed path is the one the activity accepts', () => {
+  const vuelta = lee(`${PAQUETE}/VueltaDeGoogle.java`);
+  assert.match(vuelta, /RUTA = "\/auth\/google\/app-callback";/);
+  // And it reads the site from the Capacitor configuration, not from a constant
+  assert.doesNotMatch(vuelta, /comebackgolf\.com/);
+  assert.match(
+    lee(`${PAQUETE}/MainActivity.java`),
+    /VueltaDeGoogle\.de\(intent, bridge\.getServerUrl\(\)\)/,
+  );
+});
+
+test('the plugin that opens Google has nothing JavaScript can call', () => {
+  const plugin = lee(`${PAQUETE}/GoogleEnPestanaPlugin.java`);
+  assert.deepEqual(metodos(plugin), []);
+  assert.doesNotMatch(plugin, /PluginCall|@PluginMethod|notifyListeners/);
+  // Only Google's sign-in host, over https
+  assert.match(plugin, /GOOGLE = "accounts\.google\.com";/);
+  // No Capacitor plugin was added for this: the web page could call those
+  const dependencias = JSON.parse(lee('package.json')).dependencies;
+  assert.deepEqual(Object.keys(dependencias).sort(), [
+    '@capacitor/android',
+    '@capacitor/core',
+  ]);
+});
+
+test('Custom Tabs come from a pinned version of the AndroidX library', () => {
+  assert.match(
+    lee('android/variables.gradle'),
+    /androidxBrowserVersion = '\d+\.\d+\.\d+'/,
+  );
+  assert.match(
+    lee('android/app/build.gradle'),
+    /implementation "androidx\.browser:browser:\$androidxBrowserVersion"/,
+  );
+});

@@ -13,9 +13,11 @@
 
         <!-- Exported because it is the launcher activity: Android requires it for an
              activity with an intent filter, and the launcher could not open the app
-             otherwise. Another app can only open Comeback Golf, as the icon does: the
-             activity reads nothing from the Intent (no deep links). Revisit this if it
-             ever does. -->
+             otherwise. From an Intent the activity reads one thing only: the return
+             from Google's sign-in (the App Link below), which VueltaDeGoogle checks
+             and rebuilds before the WebView loads it. Any app can send that Intent;
+             nothing in it is trusted (see that class). Revisit this, and web ADR-014,
+             if the activity ever reads anything else. -->
         <!-- nosemgrep: java.android.security.exported_activity.exported_activity -->
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
@@ -28,6 +30,20 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- The return from Google's sign-in, and nothing else of the site. It is
+                 the app's own address: claiming the web's /auth/google/callback
+                 would give the app the returns of whoever signs in from the browser.
+                 Verified against https://www.comebackgolf.com/.well-known/assetlinks.json -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="www.comebackgolf.com"
+                    android:path="/auth/google/app-callback" />
             </intent-filter>
 
         </activity>

@@ -89,6 +89,7 @@ in between.
 │   Native shell (Capacitor 8)                                     │
 │   · icon, launch screen, back button, permissions, no backups    │
 │   · blocking plugins: no native HTTP, cookies or server path     │
+│   · Google's sign-in in a browser tab, its return by an App Link │
 │                                                                  │
 │   ┌──────────────── WebView ─────────────────┐                   │
 │   │  https://www.comebackgolf.com/start      │ ── session ──▶ api.comebackgolf.com
@@ -119,7 +120,10 @@ first line reached `develop`. What it guarantees, and how it is checked:
 | Injected script staying in the app after a restart               | The `WebView` plugin blocked: no `setServerBasePath` or `persistServerBasePath`                                        | Robolectric + configuration tests            |
 | The session cloned through a backup or a phone transfer          | No backup and no device transfer of any app data                                                                       | Configuration tests + release manifest check |
 | Cleartext traffic or mixed content                               | HTTPS only, no mixed content, no network security config opening cleartext                                             | Configuration tests + build                  |
-| Another app driving ours                                         | Only the launcher activity is exported, and it reads nothing from the Intent                                           | Configuration tests                          |
+| Another app driving ours                                         | Only the launcher activity is exported; from an Intent it reads one thing, the return from Google's sign-in            | Robolectric + configuration tests            |
+| A crafted link making the app load something else                | Only `https` + the app's site + `/auth/google/app-callback`, compared as written and rebuilt before loading            | Robolectric tests                            |
+| The app taking the returns of the web's own Google sign-in       | It claims an address the web never uses, and only that one                                                             | Configuration tests                          |
+| A wider JavaScript bridge to open Google                         | Native code with no methods: it only decides that `accounts.google.com` opens in a Custom Tab                          | Robolectric + configuration tests            |
 | Files of the device shared with other apps                       | The FileProvider only covers the cache and the app's own camera photos, and is not exported                            | Configuration tests                          |
 | The signing key published                                        | Keys never tracked; the CI checks the tree and the whole history                                                       | CI guard with its own tests                  |
 
@@ -181,7 +185,8 @@ publish it first, or point `server.url` at your machine for a moment (never comm
 capacitor.config.json      the app: identifier, the web app it loads, its start path
 www/                       the local pages (the error page, and the one Capacitor requires)
 android/                   the Android project
-  app/src/main/java/…      MainActivity and the blocking plugins
+  app/src/main/java/…      MainActivity, the blocking plugins, and Google's sign-in
+                           (GoogleEnPestanaPlugin opens it, VueltaDeGoogle takes its return)
   app/src/test/java/…      Robolectric tests
 tests/                     configuration tests (node:test)
 assets/                    icon and launch screen sources, and the brand stamps
@@ -208,6 +213,28 @@ npx capacitor-assets generate --android --iconBackgroundColor '#ddf478' \
 `capacitor-assets` also rewrites `AndroidManifest.xml` and the adaptive icon XML: keep
 only the image changes, so the manifest's security settings and the full-bleed Acid
 Lime background of the icon stay as they are (a configuration test checks the latter).
+
+## 🔑 Signing in with Google
+
+Google refuses to run its sign-in inside a WebView. So the app opens that one page in a
+**Custom Tab** (a browser tab on top of the app) and the return comes back through a
+verified **App Link**, `https://www.comebackgolf.com/auth/google/app-callback`, which the
+app loads in its WebView. From there it is the web app's own flow: it checks the `state`,
+uses the PKCE verifier that never left the WebView, and asks the API for the session.
+
+The address is the app's own on purpose: Android hands a claimed address to the app for
+everyone, so claiming the web's `/auth/google/callback` would break the sign-in of
+whoever uses the browser on a phone with the app. The design, with what an emulator
+showed, is in the web repository's `ADR-014` and the API's `ADR-058`.
+
+It needs three things outside this repository: the web app and the API released with
+that address, the address added to the OAuth client in the Google Cloud console, and
+`https://www.comebackgolf.com/.well-known/assetlinks.json` with the fingerprint of the key
+that signs the app. Until that file exists, a test device approves the link by hand:
+
+```bash
+adb shell pm set-app-links --package com.comebackgolf.app 1 www.comebackgolf.com
+```
 
 ## 🗺️ Roadmap
 
