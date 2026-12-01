@@ -344,3 +344,40 @@ test('Custom Tabs come from a pinned version of the AndroidX library', () => {
     /implementation "androidx\.browser:browser:\$androidxBrowserVersion"/,
   );
 });
+
+// The system bars follow the web app's theme (1 Dec 2026): until the web app says
+// which one it shows, the strips around the WebView take the brand background of
+// the system theme, not Android's generic one
+test('the window background is the brand one of each system theme', () => {
+  const estilos = lee('android/app/src/main/res/values/styles.xml');
+  const tema = estilos.slice(
+    estilos.indexOf('name="AppTheme.NoActionBar"'),
+    estilos.indexOf('</style>', estilos.indexOf('name="AppTheme.NoActionBar"')),
+  );
+  assert.match(
+    tema,
+    /name="android:windowBackground">@color\/fondo_de_la_ventana</,
+  );
+  for (const [carpeta, color] of [
+    ['values', '#F8F7F2'],
+    ['values-night', '#222D24'],
+  ]) {
+    assert.match(
+      lee(`android/app/src/main/res/${carpeta}/colores_de_la_ventana.xml`),
+      new RegExp(`name="fondo_de_la_ventana">${color}<`),
+      carpeta,
+    );
+  }
+});
+
+test('the system bars plugin is the only one of ours with methods, and takes one', () => {
+  const plugin = lee(`${PAQUETE}/BarrasDelSistemaPlugin.java`);
+  assert.match(plugin, /@CapacitorPlugin\(name = "BarrasDelSistema"\)/);
+  assert.deepEqual(metodos(plugin), ['ponTema']);
+  const actividad = lee(`${PAQUETE}/MainActivity.java`);
+  const registro = actividad.indexOf(
+    'registerPlugin(BarrasDelSistemaPlugin.class)',
+  );
+  assert.ok(registro > -1 && registro < actividad.indexOf('super.onCreate'));
+  assert.deepEqual(metodos(lee(`${PAQUETE}/GoogleEnPestanaPlugin.java`)), []);
+});

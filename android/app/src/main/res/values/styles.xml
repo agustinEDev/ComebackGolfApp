@@ -13,6 +13,9 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- The strips around the WebView, until the web app says which theme it shows:
+             the brand background of the system theme (values-night) -->
+        <item name="android:windowBackground">@color/fondo_de_la_ventana</item>
     </style>
 
 

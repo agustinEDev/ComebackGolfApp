@@ -21,6 +21,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BlockedWebViewPlugin.class);
         // Not a replacement: how Google's sign-in page opens (see the class)
         registerPlugin(GoogleEnPestanaPlugin.class);
+        registerPlugin(BarrasDelSistemaPlugin.class);
         // Capacitor takes settings of its own from the extras of the Intent that
         // starts the activity, and a web page can now send one (the App Link is
         // BROWSABLE). The app uses none
@@ -39,6 +40,10 @@ public class MainActivity extends BridgeActivity {
         WebView webView = bridge.getWebView();
         webView.removeJavascriptInterface("CapacitorCookiesAndroidInterface");
         webView.removeJavascriptInterface("CapacitorHttpAndroidInterface");
+        // Until the page paints, the WebView shows its own background: the brand one of
+        // the system theme, like the strips around it. capacitor.config.json can only give
+        // one colour, the light one, and in dark mode it flashed between two dark strips
+        webView.setBackgroundColor(getColor(R.color.fondo_de_la_ventana));
 
         // Back goes back in the web app, as in a browser; on its first screen, and on
         // the error page, it leaves the app, as Android expects. Going back from the
