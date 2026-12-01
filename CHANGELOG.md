@@ -7,6 +7,13 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 ## [Unreleased]
 
 ### Added
+
+- **The system bars follow the web app's theme.** A plugin, `BarrasDelSistema`, with one method
+  (`ponTema`, `claro` or `oscuro`) paints the strips Capacitor leaves around a WebView older than
+  140 and sets the colour of the status and navigation bar icons. Until the web app speaks, the
+  window background is the brand one of the system theme. In dark mode two light strips showed.
+
+### Added
 - Google sign-in inside the app: Google's page opens in a Custom Tab and its return
   comes back through a verified App Link, `/auth/google/app-callback`, the only address
   the app accepts from an Intent, and only while it is waiting for one (web ADR-014). No

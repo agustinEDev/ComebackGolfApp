@@ -21,6 +21,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BlockedWebViewPlugin.class);
         // Not a replacement: how Google's sign-in page opens (see the class)
         registerPlugin(GoogleEnPestanaPlugin.class);
+        registerPlugin(BarrasDelSistemaPlugin.class);
         // Capacitor takes settings of its own from the extras of the Intent that
         // starts the activity, and a web page can now send one (the App Link is
         // BROWSABLE). The app uses none

@@ -1,0 +1,57 @@
+package com.comebackgolf.app;
+
+import android.app.Activity;
+import android.graphics.Color;
+import android.view.Window;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+/**
+ * The system bars follow the theme the web app shows (1 Dec 2026).
+ *
+ * The web app picks its theme: the system's by default, or the one chosen with its
+ * switch, which Android cannot know. It tells this plugin each time it applies one.
+ *
+ * With a WebView older than 140, Capacitor keeps the system bars out of the WebView
+ * and paints them with the window background, which was always the light one: in
+ * dark mode two light strips showed. With a newer WebView the page goes edge to edge
+ * and only the colour of the icons matters.
+ *
+ * Its one method takes one of two words and only changes colours: it is the only
+ * method of ours the web app can call (see the security table in the README).
+ */
+@CapacitorPlugin(name = "BarrasDelSistema")
+public class BarrasDelSistemaPlugin extends Plugin {
+
+    static final int FONDO_CLARO = Color.parseColor("#F8F7F2");
+    static final int FONDO_OSCURO = Color.parseColor("#222D24");
+
+    /** `tema`: "claro" or "oscuro", nothing else. */
+    @PluginMethod
+    public void ponTema(PluginCall call) {
+        String tema = call.getString("tema");
+        boolean oscuro = "oscuro".equals(tema);
+        if (!oscuro && !"claro".equals(tema)) {
+            call.reject("tema must be \"claro\" or \"oscuro\"");
+            return;
+        }
+        Activity actividad = getActivity();
+        actividad.runOnUiThread(() -> {
+            aplica(actividad, oscuro);
+            call.resolve();
+        });
+    }
+
+    static void aplica(Activity actividad, boolean oscuro) {
+        Window ventana = actividad.getWindow();
+        ventana.getDecorView().setBackgroundColor(oscuro ? FONDO_OSCURO : FONDO_CLARO);
+        WindowInsetsControllerCompat barras = WindowCompat.getInsetsController(ventana, ventana.getDecorView());
+        // Light icons on the dark theme, dark ones on the light theme
+        barras.setAppearanceLightStatusBars(!oscuro);
+        barras.setAppearanceLightNavigationBars(!oscuro);
+    }
+}
