@@ -37,7 +37,7 @@ public class MainActivityTest {
         // the tests can move
         ahora[0] = 1_800_000_000_000L;
         SalidaAGoogle.reloj = () -> ahora[0];
-        SalidaAGoogle.gasta(RuntimeEnvironment.getApplication());
+        SalidaAGoogle.olvida(RuntimeEnvironment.getApplication());
     }
 
     private final long[] ahora = new long[1];
@@ -123,9 +123,13 @@ public class MainActivityTest {
         return shadowOf(actividad.getBridge().getWebView()).getLastLoadedUrl();
     }
 
-    /** The app has just sent the user to Google: a return is expected */
+    /** The app has just sent the user to Google with the state of VUELTA: its return is expected */
     private static void salioAGoogle() {
-        SalidaAGoogle.apunta(RuntimeEnvironment.getApplication());
+        salioAGoogle("login:abc.app");
+    }
+
+    private static void salioAGoogle(String estado) {
+        SalidaAGoogle.apunta(RuntimeEnvironment.getApplication(), estado);
     }
 
     @Test
@@ -200,6 +204,40 @@ public class MainActivityTest {
         // And the real return still gets in: none of those spent the wait
         controlador.newIntent(ver(VUELTA));
         assertEquals(VUELTA, cargada(actividad));
+    }
+
+    @Test
+    public void n11TheReturnOfAnotherSignInDoesNotSpendTheWaitOfThisOne() {
+        // A late return from an earlier attempt, or a link sent while the user is at
+        // Google: it is not loaded, and the return of this sign-in still gets in
+        ActivityController<MainActivity> controlador = arranca();
+        MainActivity actividad = controlador.get();
+        String antes = cargada(actividad);
+        salioAGoogle();
+
+        for (String ajena : new String[] {
+            "https://www.comebackgolf.com/auth/google/app-callback?code=viejo&state=login%3Aviejo.app",
+            "https://www.comebackgolf.com/auth/google/app-callback?code=x",
+            "https://www.comebackgolf.com/auth/google/app-callback",
+            "https://www.comebackgolf.com/auth/google/app-callback?state=&code=x",
+        }) {
+            controlador.newIntent(ver(ajena));
+            assertEquals(ajena, antes, cargada(actividad));
+        }
+
+        controlador.newIntent(ver(VUELTA));
+        assertEquals(VUELTA, cargada(actividad));
+    }
+
+    @Test
+    public void n11ACancelledSignInComesBackWithItsStateToo() {
+        ActivityController<MainActivity> controlador = arranca();
+        salioAGoogle();
+        String cancelada = "https://www.comebackgolf.com/auth/google/app-callback?error=access_denied&state=login%3Aabc.app";
+
+        controlador.newIntent(ver(cancelada));
+
+        assertEquals(cancelada, cargada(controlador.get()));
     }
 
     @Test

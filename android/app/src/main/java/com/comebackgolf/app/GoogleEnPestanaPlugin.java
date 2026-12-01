@@ -5,6 +5,8 @@ import androidx.browser.customtabs.CustomTabsClient;
 import androidx.browser.customtabs.CustomTabsIntent;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.util.Arrays;
+import java.util.List;
 
 /**
  * Opens Google's sign-in page in a Custom Tab: a browser tab on top of the app,
@@ -21,6 +23,15 @@ public class GoogleEnPestanaPlugin extends Plugin {
 
     private static final String GOOGLE = "accounts.google.com";
     private static final String OAUTH = "/o/oauth2/";
+
+    /** Tried in this order when the default browser does not show Custom Tabs */
+    private static final List<String> NAVEGADORES = Arrays.asList(
+        "com.android.chrome",
+        "org.mozilla.firefox",
+        "com.microsoft.emmx",
+        "com.sec.android.app.sbrowser",
+        "com.brave.browser"
+    );
 
     /**
      * @return true when the page was opened in a Custom Tab; null to let Capacitor
@@ -39,11 +50,12 @@ public class GoogleEnPestanaPlugin extends Plugin {
             return null;
         }
         // From here a return is expected, whoever ends up opening the page
-        SalidaAGoogle.apunta(getContext());
-        // A browser that can show Custom Tabs, the default one first. Addressed to
-        // it by name: an Intent left open could be answered, on old Androids, by any
-        // app that claims Google's address (RFC 8252, section 8.12)
-        String navegador = CustomTabsClient.getPackageName(getContext(), null);
+        SalidaAGoogle.apunta(getContext(), url.getQueryParameter("state"));
+        // A browser that can show Custom Tabs: the default one first and, if it
+        // cannot, the first of the well-known ones that is installed. Addressed to it
+        // by name: an Intent left open could be answered, on old Androids, by any app
+        // that claims Google's address (RFC 8252, section 8.12)
+        String navegador = CustomTabsClient.getPackageName(getContext(), NAVEGADORES);
         if (navegador == null) {
             return null;
         }

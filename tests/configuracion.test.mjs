@@ -303,10 +303,13 @@ test('Google is sent to a browser by name, and a return is only taken while one 
   const plugin = lee(`${PAQUETE}/GoogleEnPestanaPlugin.java`);
   // An open Intent could be answered, on old Androids, by any app claiming the address
   assert.match(plugin, /pestana\.intent\.setPackage\(navegador\);/);
-  assert.match(plugin, /SalidaAGoogle\.apunta\(getContext\(\)\);/);
+  assert.match(
+    plugin,
+    /SalidaAGoogle\.apunta\(getContext\(\), url\.getQueryParameter\("state"\)\);/,
+  );
   assert.match(
     lee(`${PAQUETE}/MainActivity.java`),
-    /vuelta != null && SalidaAGoogle\.gasta\(this\)/,
+    /vuelta != null && SalidaAGoogle\.gasta\(this, Uri\.parse\(vuelta\)\.getQueryParameter\("state"\)\)/,
   );
 });
 

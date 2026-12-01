@@ -1,6 +1,7 @@
 package com.comebackgolf.app;
 
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.CookieManager;
 import android.webkit.WebView;
@@ -63,7 +64,8 @@ public class MainActivity extends BridgeActivity {
      * also calls this while the activity is created, with the Intent that started it:
      * that is how the return gets in when the app was not running.
      *
-     * Only a return the app is waiting for (see SalidaAGoogle), and only once: any
+     * Only the return of the sign-in the app is waiting for (see SalidaAGoogle, which
+     * keeps its `state`), and only once: any
      * app and any link can send this Intent, and loading it replaces the screen the
      * user is on. An Intent replayed by Android from the recent apps is an old
      * return, whose code is spent.
@@ -78,7 +80,7 @@ public class MainActivity extends BridgeActivity {
             return;
         }
         String vuelta = VueltaDeGoogle.de(intent, bridge.getServerUrl());
-        if (vuelta != null && SalidaAGoogle.gasta(this)) {
+        if (vuelta != null && SalidaAGoogle.gasta(this, Uri.parse(vuelta).getQueryParameter("state"))) {
             bridge.getWebView().loadUrl(vuelta);
         }
     }

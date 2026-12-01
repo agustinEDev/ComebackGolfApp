@@ -33,6 +33,7 @@ import org.robolectric.shadows.ShadowWebView;
  *   G2  any other site, or another page   | Capacitor decides, as before; no return expected
  *   G3  http, or a host that looks alike  | Capacitor decides, as before
  *   G4  no Custom Tabs, or it fails       | no crash; Capacitor decides; the return is expected
+ *   G5  the default browser has none      | the first installed of a short list of known browsers
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(shadows = ShadowServiceWorkerController.class)
@@ -49,7 +50,7 @@ public class GoogleEnPestanaPluginTest {
         webView.packageName = "com.google.android.webview";
         webView.versionName = "140.0.0.0";
         ShadowWebView.setCurrentWebViewPackage(webView);
-        SalidaAGoogle.gasta(RuntimeEnvironment.getApplication());
+        SalidaAGoogle.olvida(RuntimeEnvironment.getApplication());
         actividad = Robolectric.buildActivity(MainActivity.class).setup().get();
         plugin = actividad.getBridge().getPlugin("GoogleEnPestana").getInstance();
         // Whatever the start-up launched is not what these tests look at
@@ -76,8 +77,22 @@ public class GoogleEnPestanaPluginTest {
         );
     }
 
+    /** Whether the return of the sign-in of GOOGLE (its `state`) is expected. It spends the note. */
     private boolean seEsperaUnaVuelta() {
-        return SalidaAGoogle.gasta(RuntimeEnvironment.getApplication());
+        return SalidaAGoogle.gasta(RuntimeEnvironment.getApplication(), "login:abc.app");
+    }
+
+    /** A browser that is installed but is not the default one */
+    private static void estaInstalado(String paquete) {
+        ShadowPackageManager paquetes = shadowOf(RuntimeEnvironment.getApplication().getPackageManager());
+        ResolveInfo servicio = new ResolveInfo();
+        servicio.serviceInfo = new ServiceInfo();
+        servicio.serviceInfo.packageName = paquete;
+        servicio.serviceInfo.name = paquete + ".CustomTabs";
+        paquetes.addResolveInfoForIntent(
+            new Intent("android.support.customtabs.action.CustomTabsService").setPackage(paquete),
+            servicio
+        );
     }
 
     @Test
@@ -120,6 +135,63 @@ public class GoogleEnPestanaPluginTest {
         assertTrue(abierto.hasExtra("android.support.customtabs.extra.SESSION"));
         assertEquals("org.mozilla.firefox", abierto.getPackage());
         assertEquals(antes, shadowOf(actividad.getBridge().getWebView()).getLastLoadedUrl());
+    }
+
+    @Test
+    public void g1TheNoteKeepsTheStateOfThatSignIn() {
+        hayUnNavegadorConPestanas("com.android.chrome");
+
+        plugin.shouldOverrideLoad(Uri.parse(GOOGLE));
+
+        // Another state is not its return; its own is
+        assertFalse(SalidaAGoogle.gasta(RuntimeEnvironment.getApplication(), "login:otro.app"));
+        assertTrue(seEsperaUnaVuelta());
+    }
+
+    @Test
+    public void g5WhenTheDefaultBrowserHasNoCustomTabsAKnownOneIsUsed() {
+        // The default browser cannot show Custom Tabs, but Chrome is installed
+        ShadowPackageManager paquetes = shadowOf(RuntimeEnvironment.getApplication().getPackageManager());
+        ResolveInfo porDefecto = new ResolveInfo();
+        porDefecto.activityInfo = new ActivityInfo();
+        porDefecto.activityInfo.packageName = "com.example.navegador";
+        porDefecto.activityInfo.name = "com.example.navegador.Main";
+        paquetes.addResolveInfoForIntent(new Intent(Intent.ACTION_VIEW, Uri.parse("http://")), porDefecto);
+        estaInstalado("com.android.chrome");
+
+        assertEquals(Boolean.TRUE, plugin.shouldOverrideLoad(Uri.parse(GOOGLE)));
+
+        Intent abierto = shadowOf(actividad).getNextStartedActivity();
+        assertEquals("com.android.chrome", abierto.getPackage());
+        assertTrue(abierto.hasExtra("android.support.customtabs.extra.SESSION"));
+    }
+
+    @Test
+    public void g5TheDefaultBrowserKeepsPriorityAndTheListIsInOrder() {
+        // The default one shows Custom Tabs: it is used, whatever else is installed
+        hayUnNavegadorConPestanas("org.mozilla.firefox");
+        estaInstalado("com.android.chrome");
+        plugin.shouldOverrideLoad(Uri.parse(GOOGLE));
+        assertEquals("org.mozilla.firefox", shadowOf(actividad).getNextStartedActivity().getPackage());
+    }
+
+    @Test
+    public void g5AmongTheKnownOnesTheFirstInstalledIsUsed() {
+        // No default browser with Custom Tabs: Chrome goes before Brave
+        estaInstalado("com.brave.browser");
+        estaInstalado("com.android.chrome");
+        plugin.shouldOverrideLoad(Uri.parse(GOOGLE));
+        assertEquals("com.android.chrome", shadowOf(actividad).getNextStartedActivity().getPackage());
+    }
+
+    @Test
+    public void g5AnAppThatIsNotAKnownBrowserIsNeverUsed() {
+        // It offers the Custom Tabs service, but it is neither the default browser
+        // nor one of the list
+        estaInstalado("com.atacante.falso");
+
+        assertNull(plugin.shouldOverrideLoad(Uri.parse(GOOGLE)));
+        assertNull(shadowOf(actividad).getNextStartedActivity());
     }
 
     @Test
