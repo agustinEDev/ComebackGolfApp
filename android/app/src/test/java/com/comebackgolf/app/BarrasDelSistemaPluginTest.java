@@ -13,7 +13,7 @@ import android.content.pm.PackageInfo;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
-import android.view.View;
+import android.content.res.Configuration;
 import android.view.Window;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -43,6 +43,10 @@ import org.robolectric.shadows.ShadowWebView;
  *   B3   | anything else, or nothing | rejected, nothing changes
  *   B4   | (before the web speaks)   | the window background follows the system theme
  *   B5   | (start-up)                | the activity registers the plugin
+ *   B6   | oscuro, then the phone    | still dark: Capacitor's SystemBars repaints
+ *        | rotates (config change)   | the bars from the system theme on every
+ *        |                           | configuration change, and ours goes after it
+ *   B7   | (WebView 133, phone dark) | the strips start dark, before the web speaks
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(shadows = ShadowServiceWorkerController.class)
@@ -125,8 +129,6 @@ public class BarrasDelSistemaPluginTest {
 
     @Test
     public void laActividadRegistraElPlugin() {
-        View raiz = actividad.getWindow().getDecorView();
-        assertTrue(raiz != null);
         assertTrue(actividad.getBridge().getPlugin("BarrasDelSistema").getInstance() instanceof BarrasDelSistemaPlugin);
     }
 
@@ -140,5 +142,81 @@ public class BarrasDelSistemaPluginTest {
     @Config(qualifiers = "night")
     public void antesDeQueHableLaWebElFondoEsElOscuroConElMovilEnOscuro() {
         assertEquals(Color.parseColor("#222D24"), actividad.getColor(R.color.fondo_de_la_ventana));
+    }
+
+    @Test
+    @Config(qualifiers = "notnight")
+    public void elTemaElegidoSobreviveAUnCambioDeConfiguracion() {
+        pon(pide("oscuro"));
+
+        Configuration girada = new Configuration(actividad.getResources().getConfiguration());
+        girada.orientation = Configuration.ORIENTATION_LANDSCAPE;
+        actividad.onConfigurationChanged(girada);
+        ShadowLooper.idleMainLooper();
+
+        assertEquals(Color.parseColor("#222D24"), fondo());
+        assertFalse(barras().isAppearanceLightStatusBars());
+        assertFalse(barras().isAppearanceLightNavigationBars());
+    }
+
+    @Test
+    @Config(qualifiers = "night")
+    public void conUnWebViewViejoYElMovilEnOscuroLasFranjasEmpiezanOscuras() {
+        PackageInfo viejo = new PackageInfo();
+        viejo.packageName = "com.google.android.webview";
+        viejo.versionName = "133.0.6943.137";
+        ShadowWebView.setCurrentWebViewPackage(viejo);
+        MainActivity otra = Robolectric.buildActivity(MainActivity.class).setup().get();
+        ShadowLooper.idleMainLooper();
+
+        Drawable fondo = otra.getWindow().getDecorView().getBackground();
+        assertEquals(Color.parseColor("#222D24"), ((ColorDrawable) fondo).getColor());
+    }
+
+    @Test
+    @Config(qualifiers = "notnight")
+    public void sinQueHayaHabladoLaWebUnCambioDeConfiguracionDejaElDelSistema() {
+        Configuration girada = new Configuration(actividad.getResources().getConfiguration());
+        girada.orientation = Configuration.ORIENTATION_LANDSCAPE;
+        actividad.onConfigurationChanged(girada);
+        ShadowLooper.idleMainLooper();
+
+        assertEquals(Color.parseColor("#F8F7F2"), fondo());
+    }
+
+    @Test
+    @Config(qualifiers = "notnight")
+    public void elTemaElegidoSobreviveAlVolverALaApp() {
+        pon(pide("oscuro"));
+        // What SystemBars does on resuming: the bars of the system theme
+        BarrasDelSistemaPlugin.aplica(actividad, false);
+
+        actividad.getBridge().onResume();
+        ShadowLooper.idleMainLooper();
+
+        assertEquals(Color.parseColor("#222D24"), fondo());
+        assertFalse(barras().isAppearanceLightStatusBars());
+    }
+
+    @Test
+    @Config(qualifiers = "night")
+    public void laWebViewEmpiezaConElFondoDelTemaDelMovil() {
+        assertEquals(Color.parseColor("#222D24"), fondoDeLaWebView(actividad));
+    }
+
+    @Test
+    @Config(qualifiers = "notnight")
+    public void laWebViewEmpiezaClaraConElMovilEnClaro() {
+        assertEquals(Color.parseColor("#F8F7F2"), fondoDeLaWebView(actividad));
+    }
+
+    private static int fondoDeLaWebView(MainActivity a) {
+        return org.robolectric.Shadows.shadowOf(a.getBridge().getWebView()).getBackgroundColor();
+    }
+
+    @Test
+    public void losColoresDelPluginSonLosDeLosRecursos() {
+        assertEquals(Color.parseColor("#F8F7F2"), BarrasDelSistemaPlugin.FONDO_CLARO);
+        assertEquals(Color.parseColor("#222D24"), BarrasDelSistemaPlugin.FONDO_OSCURO);
     }
 }

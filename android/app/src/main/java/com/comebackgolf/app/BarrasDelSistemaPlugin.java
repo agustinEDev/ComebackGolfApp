@@ -1,6 +1,7 @@
 package com.comebackgolf.app;
 
 import android.app.Activity;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.view.Window;
 import androidx.core.view.WindowCompat;
@@ -30,6 +31,9 @@ public class BarrasDelSistemaPlugin extends Plugin {
     static final int FONDO_CLARO = Color.parseColor("#F8F7F2");
     static final int FONDO_OSCURO = Color.parseColor("#222D24");
 
+    /** The last theme the web app asked for; null until it speaks. */
+    private Boolean ultimoOscuro;
+
     /** `tema`: "claro" or "oscuro", nothing else. */
     @PluginMethod
     public void ponTema(PluginCall call) {
@@ -41,9 +45,38 @@ public class BarrasDelSistemaPlugin extends Plugin {
         }
         Activity actividad = getActivity();
         actividad.runOnUiThread(() -> {
+            ultimoOscuro = oscuro;
             aplica(actividad, oscuro);
             call.resolve();
         });
+    }
+
+    /**
+     * Capacitor's own SystemBars plugin repaints the bars from the system theme on
+     * every configuration change (rotation, keyboard, font size...), which the app
+     * handles without being recreated: without this, a theme chosen against the
+     * system one was lost on rotating the phone. Posted, so it runs after it.
+     */
+    @Override
+    protected void handleOnConfigurationChanged(Configuration nuevaConfiguracion) {
+        super.handleOnConfigurationChanged(nuevaConfiguracion);
+        vuelveAPonerlo();
+    }
+
+    /** And on coming back to the app, which SystemBars also repaints. */
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        vuelveAPonerlo();
+    }
+
+    private void vuelveAPonerlo() {
+        Boolean oscuro = ultimoOscuro;
+        Activity actividad = getActivity();
+        if (oscuro == null || actividad == null) {
+            return;
+        }
+        actividad.getWindow().getDecorView().post(() -> aplica(actividad, oscuro));
     }
 
     static void aplica(Activity actividad, boolean oscuro) {
