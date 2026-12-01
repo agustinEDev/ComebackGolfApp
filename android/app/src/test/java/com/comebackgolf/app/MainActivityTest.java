@@ -6,13 +6,18 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
+import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.net.Uri;
+import android.os.Bundle;
 import android.webkit.WebView;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowWebView;
@@ -28,6 +33,18 @@ public class MainActivityTest {
         webView.packageName = "com.google.android.webview";
         webView.versionName = "140.0.0.0";
         ShadowWebView.setCurrentWebViewPackage(webView);
+        // No trip to Google in flight, whatever the previous test left; and a clock
+        // the tests can move
+        ahora[0] = 1_800_000_000_000L;
+        SalidaAGoogle.reloj = () -> ahora[0];
+        SalidaAGoogle.olvida(RuntimeEnvironment.getApplication());
+    }
+
+    private final long[] ahora = new long[1];
+
+    @After
+    public void elRelojDeVerdad() {
+        SalidaAGoogle.reloj = System::currentTimeMillis;
     }
 
     private static ActivityController<MainActivity> arranca() {
@@ -91,5 +108,216 @@ public class MainActivityTest {
     public void leavingTheForegroundDoesNotFail() {
         // onPause flushes the cookies off the main thread
         arranca().pause().stop();
+    }
+
+    // The return from Google's sign-in (web ADR-014). What makes an address a
+    // return is VueltaDeGoogleTest's; here, what the activity does with it
+
+    private static final String VUELTA = "https://www.comebackgolf.com/auth/google/app-callback?code=abc&state=login%3Aabc.app";
+
+    private static Intent ver(String direccion) {
+        return new Intent(Intent.ACTION_VIEW, Uri.parse(direccion));
+    }
+
+    private static String cargada(MainActivity actividad) {
+        return shadowOf(actividad.getBridge().getWebView()).getLastLoadedUrl();
+    }
+
+    /** The app has just sent the user to Google with the state of VUELTA: its return is expected */
+    private static void salioAGoogle() {
+        salioAGoogle("login:abc.app");
+    }
+
+    private static void salioAGoogle(String estado) {
+        SalidaAGoogle.apunta(RuntimeEnvironment.getApplication(), estado);
+    }
+
+    @Test
+    public void n1AReturnFromGoogleIsLoadedInTheWebView() {
+        ActivityController<MainActivity> controlador = arranca();
+        MainActivity actividad = controlador.get();
+        salioAGoogle();
+
+        controlador.newIntent(ver(VUELTA));
+
+        assertEquals(VUELTA, cargada(actividad));
+    }
+
+    @Test
+    public void n1TheSameReturnIsNotLoadedTwice() {
+        ActivityController<MainActivity> controlador = arranca();
+        MainActivity actividad = controlador.get();
+        salioAGoogle();
+        controlador.newIntent(ver(VUELTA));
+        actividad.getBridge().getWebView().loadUrl("https://www.comebackgolf.com/dashboard");
+
+        controlador.newIntent(ver(VUELTA));
+
+        assertEquals("https://www.comebackgolf.com/dashboard", cargada(actividad));
+    }
+
+    @Test
+    public void n10AReturnNobodyIsWaitingForDoesNotMoveTheWebView() {
+        // Any app and any link can send it: without a sign-in started by the app it
+        // would only throw away the screen the user is on
+        ActivityController<MainActivity> controlador = arranca();
+        MainActivity actividad = controlador.get();
+        String antes = cargada(actividad);
+
+        controlador.newIntent(ver(VUELTA));
+
+        assertEquals(antes, cargada(actividad));
+    }
+
+    @Test
+    public void n10AReturnThatComesTooLateDoesNotMoveTheWebView() {
+        ActivityController<MainActivity> controlador = arranca();
+        MainActivity actividad = controlador.get();
+        String antes = cargada(actividad);
+        salioAGoogle();
+        ahora[0] += SalidaAGoogle.VIDA_MS + 1;
+
+        controlador.newIntent(ver(VUELTA));
+
+        assertEquals(antes, cargada(actividad));
+    }
+
+    @Test
+    public void n2AnythingElseDoesNotMoveTheWebViewNorSpendTheWait() {
+        ActivityController<MainActivity> controlador = arranca();
+        MainActivity actividad = controlador.get();
+        String antes = cargada(actividad);
+        salioAGoogle();
+
+        for (Intent otro : new Intent[] {
+            ver("https://www.comebackgolf.com/auth/google/callback?code=abc&state=x"),
+            ver("https://www.comebackgolf.com/profile/edit"),
+            ver("https://atacante.net/auth/google/app-callback?code=abc"),
+            ver("javascript:alert(1)"),
+            ver("file:///data/data/com.comebackgolf.app/shared_prefs/x.xml"),
+            new Intent(Intent.ACTION_MAIN),
+            new Intent(Intent.ACTION_SEND, Uri.parse(VUELTA)),
+        }) {
+            controlador.newIntent(otro);
+            assertEquals(String.valueOf(otro), antes, cargada(actividad));
+        }
+        // And the real return still gets in: none of those spent the wait
+        controlador.newIntent(ver(VUELTA));
+        assertEquals(VUELTA, cargada(actividad));
+    }
+
+    @Test
+    public void n11TheReturnOfAnotherSignInDoesNotSpendTheWaitOfThisOne() {
+        // A late return from an earlier attempt, or a link sent while the user is at
+        // Google: it is not loaded, and the return of this sign-in still gets in
+        ActivityController<MainActivity> controlador = arranca();
+        MainActivity actividad = controlador.get();
+        String antes = cargada(actividad);
+        salioAGoogle();
+
+        for (String ajena : new String[] {
+            "https://www.comebackgolf.com/auth/google/app-callback?code=viejo&state=login%3Aviejo.app",
+            "https://www.comebackgolf.com/auth/google/app-callback?code=x",
+            "https://www.comebackgolf.com/auth/google/app-callback",
+            "https://www.comebackgolf.com/auth/google/app-callback?state=&code=x",
+        }) {
+            controlador.newIntent(ver(ajena));
+            assertEquals(ajena, antes, cargada(actividad));
+        }
+
+        controlador.newIntent(ver(VUELTA));
+        assertEquals(VUELTA, cargada(actividad));
+    }
+
+    @Test
+    public void n11ACancelledSignInComesBackWithItsStateToo() {
+        ActivityController<MainActivity> controlador = arranca();
+        salioAGoogle();
+        String cancelada = "https://www.comebackgolf.com/auth/google/app-callback?error=access_denied&state=login%3Aabc.app";
+
+        controlador.newIntent(ver(cancelada));
+
+        assertEquals(cancelada, cargada(controlador.get()));
+    }
+
+    @Test
+    public void n6TheLauncherIntentLoadsTheStartScreen() {
+        MainActivity actividad = arranca().get();
+
+        assertEquals("https://www.comebackgolf.com/start", cargada(actividad));
+    }
+
+    @Test
+    public void n7StartedByTheReturnTheAppLoadsIt() {
+        // Android killed the app while the user was at Google, and starts it again
+        // with the return: the note of the trip is still there
+        salioAGoogle();
+
+        MainActivity actividad = Robolectric.buildActivity(MainActivity.class, ver(VUELTA)).setup().get();
+
+        assertEquals(VUELTA, cargada(actividad));
+    }
+
+    @Test
+    public void n7StartedByTheReturnWithSavedStateItLoadsItToo() {
+        // The same, when Android kept the state of the activity it killed
+        salioAGoogle();
+
+        MainActivity actividad = Robolectric
+            .buildActivity(MainActivity.class, ver(VUELTA))
+            .create(new Bundle())
+            .start()
+            .resume()
+            .get();
+
+        assertEquals(VUELTA, cargada(actividad));
+    }
+
+    @Test
+    public void n8StartedAgainWithASpentReturnItShowsTheStartScreen() {
+        // The task was created by the return; later Android starts the activity again
+        // with that same Intent. The return was used: nobody is waiting for it
+        salioAGoogle();
+        Robolectric.buildActivity(MainActivity.class, ver(VUELTA)).setup();
+
+        MainActivity actividad = Robolectric.buildActivity(MainActivity.class, ver(VUELTA)).setup().get();
+
+        assertEquals("https://www.comebackgolf.com/start", cargada(actividad));
+    }
+
+    @Test
+    public void n8AReturnReplayedFromTheRecentAppsIsIgnored() {
+        // Reopened from the recent apps, Android hands the old Intent over again,
+        // flagged. Even with a new trip in flight, that one is not its return
+        ActivityController<MainActivity> controlador = arranca();
+        MainActivity actividad = controlador.get();
+        String antes = cargada(actividad);
+        salioAGoogle();
+
+        controlador.newIntent(ver(VUELTA).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY));
+
+        assertEquals(antes, cargada(actividad));
+        // And it did not spend the wait of the trip in flight
+        controlador.newIntent(ver(VUELTA));
+        assertEquals(VUELTA, cargada(actividad));
+    }
+
+    @Test
+    public void theExtrasOfTheStartingIntentAreDropped() {
+        // Capacitor would read its own settings from them
+        Intent conExtras = new Intent(Intent.ACTION_MAIN).putExtra("KeepRunning", false).putExtra("otra", "cosa");
+
+        MainActivity actividad = Robolectric.buildActivity(MainActivity.class, conExtras).setup().get();
+
+        assertNull(actividad.getIntent().getExtras());
+        assertTrue(actividad.getBridge().shouldKeepRunning());
+    }
+
+    @Test
+    public void theGooglePluginDoesNotReplaceACoreOne() {
+        MainActivity actividad = arranca().get();
+        assertTrue(actividad.getBridge().getPlugin("GoogleEnPestana").getInstance() instanceof GoogleEnPestanaPlugin);
+        // And the blocking ones are still the ones answering
+        assertTrue(actividad.getBridge().getPlugin("WebView").getInstance() instanceof BlockedWebViewPlugin);
     }
 }
