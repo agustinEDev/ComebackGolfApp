@@ -71,12 +71,18 @@ public class BarrasDelSistemaPlugin extends Plugin {
     }
 
     private void vuelveAPonerlo() {
-        Boolean oscuro = ultimoOscuro;
         Activity actividad = getActivity();
-        if (oscuro == null || actividad == null) {
+        if (actividad == null) {
             return;
         }
-        actividad.getWindow().getDecorView().post(() -> aplica(actividad, oscuro));
+        // The theme is read when the repaint runs, not when it is posted: a ponTema
+        // already queued would otherwise be undone by the one it replaced (review)
+        actividad.getWindow().getDecorView().post(() -> {
+            Boolean oscuro = ultimoOscuro;
+            if (oscuro != null) {
+                aplica(actividad, oscuro);
+            }
+        });
     }
 
     static void aplica(Activity actividad, boolean oscuro) {

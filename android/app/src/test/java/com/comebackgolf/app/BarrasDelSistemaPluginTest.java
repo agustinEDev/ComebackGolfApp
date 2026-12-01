@@ -10,10 +10,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.content.pm.PackageInfo;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
-import android.content.res.Configuration;
 import android.view.Window;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -218,5 +218,21 @@ public class BarrasDelSistemaPluginTest {
     public void losColoresDelPluginSonLosDeLosRecursos() {
         assertEquals(Color.parseColor("#F8F7F2"), BarrasDelSistemaPlugin.FONDO_CLARO);
         assertEquals(Color.parseColor("#222D24"), BarrasDelSistemaPlugin.FONDO_OSCURO);
+    }
+
+    @Test
+    @Config(qualifiers = "notnight")
+    public void elRepintadoUsaElTemaDeCuandoSeEjecuta() {
+        pon(pide("claro"));
+        // Rotating posts a repaint; before it runs, the web asks for the dark theme
+        Configuration girada = new Configuration(actividad.getResources().getConfiguration());
+        girada.orientation = Configuration.ORIENTATION_LANDSCAPE;
+        actividad.onConfigurationChanged(girada);
+        plugin.ponTema(pide("oscuro"));
+
+        ShadowLooper.idleMainLooper();
+
+        assertEquals(Color.parseColor("#222D24"), fondo());
+        assertFalse(barras().isAppearanceLightStatusBars());
     }
 }
