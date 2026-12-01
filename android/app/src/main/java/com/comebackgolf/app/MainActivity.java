@@ -10,11 +10,6 @@ import java.util.Objects;
 
 public class MainActivity extends BridgeActivity {
 
-    // Android recreating the activity after killing the app hands it the Intent it
-    // was first started with. If that was a return from Google, its code is spent
-    private boolean recreada;
-    private boolean creando;
-
     @Override
     public void onCreate(Bundle savedInstanceState) {
         // The bridge loads its core plugins first and then these, which replace the
@@ -25,10 +20,11 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BlockedWebViewPlugin.class);
         // Not a replacement: how Google's sign-in page opens (see the class)
         registerPlugin(GoogleEnPestanaPlugin.class);
-        recreada = savedInstanceState != null;
-        creando = true;
+        // Capacitor takes settings of its own from the extras of the Intent that
+        // starts the activity, and a web page can now send one (the App Link is
+        // BROWSABLE). The app uses none
+        getIntent().replaceExtras((Bundle) null);
         super.onCreate(savedInstanceState);
-        creando = false;
 
         // Without a working system WebView, Capacitor shows its «no WebView» screen and
         // creates no bridge: there is nothing to harden, and that screen must stay
@@ -62,19 +58,27 @@ public class MainActivity extends BridgeActivity {
     }
 
     /**
-     * The only thing the app reads from an Intent: the return from Google's sign-in,
-     * which arrives through the App Link of the manifest (see VueltaDeGoogle). The
-     * bridge also calls this while the activity is created, with the Intent that
-     * started it: that is how the return gets in when the app was not running.
+     * What the app takes from an Intent: the return from Google's sign-in, which
+     * arrives through the App Link of the manifest (see VueltaDeGoogle). The bridge
+     * also calls this while the activity is created, with the Intent that started it:
+     * that is how the return gets in when the app was not running.
+     *
+     * Only a return the app is waiting for (see SalidaAGoogle), and only once: any
+     * app and any link can send this Intent, and loading it replaces the screen the
+     * user is on. An Intent replayed by Android from the recent apps is an old
+     * return, whose code is spent.
      */
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (bridge == null || (creando && recreada)) {
+        if (bridge == null) {
+            return;
+        }
+        if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) {
             return;
         }
         String vuelta = VueltaDeGoogle.de(intent, bridge.getServerUrl());
-        if (vuelta != null) {
+        if (vuelta != null && SalidaAGoogle.gasta(this)) {
             bridge.getWebView().loadUrl(vuelta);
         }
     }

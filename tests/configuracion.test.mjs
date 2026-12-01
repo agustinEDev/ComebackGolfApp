@@ -279,18 +279,56 @@ test('the claimed path is the one the activity accepts', () => {
   );
 });
 
-test('the plugin that opens Google has nothing JavaScript can call', () => {
+test('the plugin that opens Google adds no method JavaScript can call', () => {
   const plugin = lee(`${PAQUETE}/GoogleEnPestanaPlugin.java`);
+  // None of its own. Every Capacitor plugin inherits a few (listeners and
+  // permissions): it declares no permissions and notifies no listeners
   assert.deepEqual(metodos(plugin), []);
-  assert.doesNotMatch(plugin, /PluginCall|@PluginMethod|notifyListeners/);
-  // Only Google's sign-in host, over https
+  assert.doesNotMatch(
+    plugin,
+    /PluginCall|@PluginMethod|notifyListeners|@Permission|permissions\s*=/,
+  );
+  // Only Google's sign-in, over https
   assert.match(plugin, /GOOGLE = "accounts\.google\.com";/);
+  assert.match(plugin, /OAUTH = "\/o\/oauth2\/";/);
   // No Capacitor plugin was added for this: the web page could call those
   const dependencias = JSON.parse(lee('package.json')).dependencies;
   assert.deepEqual(Object.keys(dependencias).sort(), [
     '@capacitor/android',
     '@capacitor/core',
   ]);
+});
+
+test('Google is sent to a browser by name, and a return is only taken while one is expected', () => {
+  const plugin = lee(`${PAQUETE}/GoogleEnPestanaPlugin.java`);
+  // An open Intent could be answered, on old Androids, by any app claiming the address
+  assert.match(plugin, /pestana\.intent\.setPackage\(navegador\);/);
+  assert.match(plugin, /SalidaAGoogle\.apunta\(getContext\(\)\);/);
+  assert.match(
+    lee(`${PAQUETE}/MainActivity.java`),
+    /vuelta != null && SalidaAGoogle\.gasta\(this\)/,
+  );
+});
+
+test('the app only looks for the browsers that show Custom Tabs', () => {
+  const consultas = [...manifiesto.matchAll(/<queries>([\s\S]*?)<\/queries>/g)];
+  assert.equal(consultas.length, 1);
+  const acciones = [
+    ...consultas[0][1].matchAll(/<action android:name="([^"]+)"/g),
+  ].map((m) => m[1]);
+  assert.deepEqual(acciones, [
+    'android.support.customtabs.action.CustomTabsService',
+  ]);
+  // Nothing wider: no <package>, no VIEW of every site, no QUERY_ALL_PACKAGES
+  assert.doesNotMatch(consultas[0][1], /<package|<data|<provider/);
+  assert.doesNotMatch(manifiesto, /QUERY_ALL_PACKAGES/);
+});
+
+test('the extras of the Intent that starts the app are dropped before Capacitor reads them', () => {
+  const actividad = lee(`${PAQUETE}/MainActivity.java`);
+  const quita = actividad.indexOf('getIntent().replaceExtras((Bundle) null);');
+  const arranca = actividad.indexOf('super.onCreate(savedInstanceState);');
+  assert.ok(quita > 0 && quita < arranca);
 });
 
 test('Custom Tabs come from a pinned version of the AndroidX library', () => {

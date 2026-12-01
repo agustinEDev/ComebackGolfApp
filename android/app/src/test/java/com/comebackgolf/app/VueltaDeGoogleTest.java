@@ -18,6 +18,7 @@ import org.robolectric.RobolectricTestRunner;
  *   N4  http, another scheme, a port                    | ignored
  *   N5  userinfo, tricks in the authority, too long     | ignored
  *   N6  not a VIEW intent, or no address                | ignored
+ *   N9  a query that Google would not write             | ignored
  */
 @RunWith(RobolectricTestRunner.class)
 public class VueltaDeGoogleTest {
@@ -161,5 +162,68 @@ public class VueltaDeGoogleTest {
         );
         // A path or a slash after the configured site changes nothing
         assertEquals(BUENA + "?code=a", VueltaDeGoogle.de(vuelta, SITIO + "/"));
+    }
+
+    @Test
+    public void n9AQueryThatGoogleWouldNotWriteIsIgnored() {
+        // An Intent from another app can carry an address that was never parsed from
+        // text: its query can hold a `#` (a fragment after all), spaces or control
+        // characters
+        for (String consulta : new String[] {
+            "code=a#Intent;package=otra;end",
+            "code=a#",
+            "code=a b",
+            "code=a\nb",
+            "code=a\u0000",
+            "code=<script>",
+            "code=a'b",
+            "code=a\"b",
+            "code=a\\b",
+            "code=a?b",
+            "code=a@b",
+            "code=a;b",
+            "code=\u00f1",
+        }) {
+            Uri direccion = new Uri.Builder()
+                .scheme("https")
+                .encodedAuthority("www.comebackgolf.com")
+                .encodedPath(VueltaDeGoogle.RUTA)
+                .encodedQuery(consulta)
+                .build();
+            assertNull(consulta, VueltaDeGoogle.de(new Intent(Intent.ACTION_VIEW, direccion), SITIO));
+        }
+    }
+
+    @Test
+    public void n9WhatGoogleDoesWriteIsAccepted() {
+        String real =
+            "state=login%3A0123456789abcdef0123456789abcdef.app&code=4%2F0AbC-dEf_gH.iJ~k&" +
+            "scope=email+profile+openid+https://www.googleapis.com/auth/userinfo.email&authuser=0&prompt=consent";
+        assertEquals(BUENA + "?" + real, de(BUENA + "?" + real));
+        // An empty query is no query
+        assertEquals(BUENA, de(BUENA + "?"));
+    }
+
+    @Test
+    public void theSiteCanHaveAPortAndThenItIsPartOfIt() {
+        // A development server: the same host on another port is another site
+        String sitio = "https://192.168.1.10:5173";
+        String suya = sitio + "/auth/google/app-callback?code=a";
+
+        assertEquals(suya, VueltaDeGoogle.de(new Intent(Intent.ACTION_VIEW, Uri.parse(suya)), sitio));
+        for (String otra : new String[] {
+            "https://192.168.1.10/auth/google/app-callback?code=a",
+            "https://192.168.1.10:443/auth/google/app-callback?code=a",
+            "https://192.168.1.10:5174/auth/google/app-callback?code=a",
+        }) {
+            assertNull(otra, VueltaDeGoogle.de(new Intent(Intent.ACTION_VIEW, Uri.parse(otra)), sitio));
+        }
+        // A site written with userinfo is not a site to return to
+        assertNull(
+            VueltaDeGoogle.de(
+                new Intent(Intent.ACTION_VIEW, Uri.parse("https://u@www.comebackgolf.com/auth/google/app-callback?code=a")),
+                "https://u@www.comebackgolf.com"
+            )
+        );
     }
 }

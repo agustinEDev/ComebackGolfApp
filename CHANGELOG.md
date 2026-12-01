@@ -9,7 +9,8 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 ### Added
 - Google sign-in inside the app: Google's page opens in a Custom Tab and its return
   comes back through a verified App Link, `/auth/google/app-callback`, the only address
-  the app accepts from an Intent (web ADR-014). No Capacitor plugin was added.
+  the app accepts from an Intent, and only while it is waiting for one (web ADR-014). No
+  Capacitor plugin was added.
 - The brand icon and launch screen (light and dark), the same as the installed web
   app, and a README presenting the app.
 - The Android app: a Capacitor 8 shell that loads the published web app at `/start`,

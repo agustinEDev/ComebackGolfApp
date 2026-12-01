@@ -2,6 +2,7 @@ package com.comebackgolf.app;
 
 import android.content.Intent;
 import android.net.Uri;
+import java.util.regex.Pattern;
 
 /**
  * The return from Google's sign-in, which is the only address the app accepts
@@ -24,6 +25,13 @@ final class VueltaDeGoogle {
     /** Longer than any real return; an Intent can carry megabytes */
     static final int LARGO_MAXIMO = 4096;
 
+    /**
+     * What a query written by Google is made of. An Intent from another app can carry
+     * an address that was never parsed from text, with anything in its query: a `#`
+     * that would become a fragment, spaces, control characters
+     */
+    private static final Pattern CONSULTA = Pattern.compile("[A-Za-z0-9%&=._~+/:-]*");
+
     private VueltaDeGoogle() {}
 
     /**
@@ -41,16 +49,21 @@ final class VueltaDeGoogle {
             return null;
         }
         Uri sitio = Uri.parse(servidor);
-        String host = sitio.getHost();
-        // The whole authority, not the host: no userinfo, no port, and none of the
-        // ways of writing one host so that it reads as another
+        // The whole authority of the site, with its port if it has one (a development
+        // server): comparing hosts would take another port for the same site
+        String autoridad = sitio.getEncodedAuthority();
+        String consulta = vuelta.getEncodedQuery();
+        // The whole authority of the return too: no userinfo, and none of the ways of
+        // writing one host so that it reads as another
         boolean esLaNuestra =
             "https".equals(sitio.getScheme()) &&
-            host != null &&
-            !host.isEmpty() &&
+            autoridad != null &&
+            !autoridad.isEmpty() &&
+            sitio.getUserInfo() == null &&
             "https".equals(vuelta.getScheme()) &&
-            host.equals(vuelta.getEncodedAuthority()) &&
-            RUTA.equals(vuelta.getEncodedPath());
+            autoridad.equals(vuelta.getEncodedAuthority()) &&
+            RUTA.equals(vuelta.getEncodedPath()) &&
+            (consulta == null || CONSULTA.matcher(consulta).matches());
         if (!esLaNuestra) {
             return null;
         }
@@ -59,9 +72,9 @@ final class VueltaDeGoogle {
         // fragment: nothing of the flow travels in it
         String direccion = new Uri.Builder()
             .scheme("https")
-            .encodedAuthority(host)
+            .encodedAuthority(autoridad)
             .encodedPath(RUTA)
-            .encodedQuery(vuelta.getEncodedQuery())
+            .encodedQuery(consulta)
             .build()
             .toString();
         return direccion.length() <= LARGO_MAXIMO ? direccion : null;

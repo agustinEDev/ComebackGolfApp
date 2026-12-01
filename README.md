@@ -113,19 +113,21 @@ in between.
 The app went through an independent security and architecture review before its
 first line reached `develop`. What it guarantees, and how it is checked:
 
-| Risk                                                             | Defence                                                                                                                | Checked by                                   |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| A frame of another origin calling native code                    | The bridge only listens to the main frame of `www.comebackgolf.com` (origin-only `server.url`)                         | Configuration tests                          |
-| Injected script reading the httpOnly session through native HTTP | `CapacitorHttp` and `CapacitorCookies` replaced by plugins that reject every call; their JavaScript interfaces removed | Robolectric + configuration tests            |
-| Injected script staying in the app after a restart               | The `WebView` plugin blocked: no `setServerBasePath` or `persistServerBasePath`                                        | Robolectric + configuration tests            |
-| The session cloned through a backup or a phone transfer          | No backup and no device transfer of any app data                                                                       | Configuration tests + release manifest check |
-| Cleartext traffic or mixed content                               | HTTPS only, no mixed content, no network security config opening cleartext                                             | Configuration tests + build                  |
-| Another app driving ours                                         | Only the launcher activity is exported; from an Intent it reads one thing, the return from Google's sign-in            | Robolectric + configuration tests            |
-| A crafted link making the app load something else                | Only `https` + the app's site + `/auth/google/app-callback`, compared as written and rebuilt before loading            | Robolectric tests                            |
-| The app taking the returns of the web's own Google sign-in       | It claims an address the web never uses, and only that one                                                             | Configuration tests                          |
-| A wider JavaScript bridge to open Google                         | Native code with no methods: it only decides that `accounts.google.com` opens in a Custom Tab                          | Robolectric + configuration tests            |
-| Files of the device shared with other apps                       | The FileProvider only covers the cache and the app's own camera photos, and is not exported                            | Configuration tests                          |
-| The signing key published                                        | Keys never tracked; the CI checks the tree and the whole history                                                       | CI guard with its own tests                  |
+| Risk                                                             | Defence                                                                                                                                                       | Checked by                                   |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| A frame of another origin calling native code                    | The bridge only listens to the main frame of `www.comebackgolf.com` (origin-only `server.url`)                                                                | Configuration tests                          |
+| Injected script reading the httpOnly session through native HTTP | `CapacitorHttp` and `CapacitorCookies` replaced by plugins that reject every call; their JavaScript interfaces removed                                        | Robolectric + configuration tests            |
+| Injected script staying in the app after a restart               | The `WebView` plugin blocked: no `setServerBasePath` or `persistServerBasePath`                                                                               | Robolectric + configuration tests            |
+| The session cloned through a backup or a phone transfer          | No backup and no device transfer of any app data                                                                                                              | Configuration tests + release manifest check |
+| Cleartext traffic or mixed content                               | HTTPS only, no mixed content, no network security config opening cleartext                                                                                    | Configuration tests + build                  |
+| Another app driving ours                                         | Only the launcher activity is exported; from an Intent it takes one thing, the return from Google's sign-in, and drops the extras                             | Robolectric + configuration tests            |
+| A crafted link making the app load something else                | Only `https` + the authority of the app's site + `/auth/google/app-callback`, compared as written; a query only of what Google writes; rebuilt before loading | Robolectric tests                            |
+| Any app or link throwing away the screen the user is on          | A return is only taken while the app has just opened Google (ten minutes), once; one replayed from the recent apps is ignored                                 | Robolectric tests                            |
+| The app taking the returns of the web's own Google sign-in       | It claims an address the web never uses, and only that one                                                                                                    | Configuration tests                          |
+| Another app answering for Google's sign-in page                  | The Custom Tab is sent to a browser by name, not left open                                                                                                    | Robolectric + configuration tests            |
+| A wider JavaScript bridge to open Google                         | Native code with no methods of its own: it only decides that Google's sign-in opens in a Custom Tab                                                           | Robolectric + configuration tests            |
+| Files of the device shared with other apps                       | The FileProvider only covers the cache and the app's own camera photos, and is not exported                                                                   | Configuration tests                          |
+| The signing key published                                        | Keys never tracked; the CI checks the tree and the whole history                                                                                              | CI guard with its own tests                  |
 
 Every guard was **mutation-checked**: breaking each invariant on purpose makes its
 test fail. Vulnerabilities are reported privately: see [SECURITY.md](SECURITY.md).
@@ -226,6 +228,19 @@ The address is the app's own on purpose: Android hands a claimed address to the 
 everyone, so claiming the web's `/auth/google/callback` would break the sign-in of
 whoever uses the browser on a phone with the app. The design, with what an emulator
 showed, is in the web repository's `ADR-014` and the API's `ADR-058`.
+
+What to know about it:
+
+- **The app only takes a return it is waiting for**: one that arrives within ten minutes
+  of opening Google's page, and once. A link to that address at any other moment just
+  brings the app to the front.
+- **Leaving Google's page and coming back through the app icon closes the tab**, and the
+  sign-in starts again (the activity is `singleTask`). Coming back through the recent
+  apps keeps it.
+- **With no browser that shows Custom Tabs**, the page opens in whatever browser Android
+  offers, as any other site does.
+- Still to try on a device: an account with two-step verification, a default browser
+  other than Chrome, and Android killing the app while the tab is open.
 
 It needs three things outside this repository: the web app and the API released with
 that address, the address added to the OAuth client in the Google Cloud console, and
