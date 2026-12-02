@@ -29,7 +29,7 @@ quick rounds and hole-by-hole scoring that keeps working without coverage.
 
 [![Capacitor](https://img.shields.io/badge/Capacitor-8.6-E8DDCE?style=flat-square&labelColor=222D24&logo=capacitor&logoColor=E8DDCE)](https://capacitorjs.com)
 [![Android](https://img.shields.io/badge/Android-7%20to%2016-E8DDCE?style=flat-square&labelColor=222D24&logo=android&logoColor=E8DDCE)](#-getting-started)
-[![iOS](https://img.shields.io/badge/iOS-coming%20soon-E8DDCE?style=flat-square&labelColor=222D24&logo=apple&logoColor=E8DDCE)](ROADMAP.md)
+[![iOS](https://img.shields.io/badge/iOS-17.4%2B%2C%20not%20yet%20published-E8DDCE?style=flat-square&labelColor=222D24&logo=apple&logoColor=E8DDCE)](#-ios)
 [![License](https://img.shields.io/badge/license-all%20rights%20reserved-E8DDCE?style=flat-square&labelColor=222D24)](LICENSE)
 
 </div>
@@ -69,6 +69,7 @@ quick rounds and hole-by-hole scoring that keeps working without coverage.
 - [Project structure](#-project-structure)
 - [Icons and launch screen](#-icons-and-launch-screen)
 - [Release bundle for Google Play](#-release-bundle-for-google-play)
+- [iOS](#-ios)
 - [Roadmap](#%EF%B8%8F-roadmap)
 
 ## ⛳ What it is
@@ -131,6 +132,21 @@ first line reached `develop`. What it guarantees, and how it is checked:
 | Files of the device shared with other apps                       | The FileProvider only covers the cache and the app's own camera photos, and is not exported                                                                   | Configuration tests                          |
 | The signing key published                                        | Keys never tracked; the CI checks the tree and the whole history                                                                                              | CI guard with its own tests                  |
 
+On iOS the same guarantees, in Swift (`ios/App/App`). The CI checks them with the
+configuration tests; the rules that decide what the app accepts (`ios/App/ReglasNativas`)
+have their own tests, run on a Mac with `swift test` (not in the CI yet), and the iOS
+build is checked on a Mac too:
+
+| Risk                                                             | Defence on iOS                                                                                                                                                                                                                                                                                                                        |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A frame of another origin calling native code                    | Every message to the bridge is checked: only the main frame of the site's origin reaches a plugin (`SoloElSitio`)                                                                                                                                                                                                                     |
+| Native HTTP, cookies, server path or system bars from JavaScript | Only two plugins are reachable, by name: `BarrasDelSistema` and Capacitor's `Console` log. No class name (Capacitor would build a core plugin from one), no Cordova call. `CapacitorHttp` and `CapacitorCookies` are also off in the configuration, and the HTTP, cookies and WebView plugins replaced by ones that reject every call |
+| The WebView leaving the site                                     | App-bound domains: the site and its API only (also what lets the service worker run in a `WKWebView`)                                                                                                                                                                                                                                 |
+| The session cloned through a backup                              | Documents and Library (but its caches) excluded from iCloud and computer backups, at launch and on leaving the foreground                                                                                                                                                                                                             |
+| Cleartext traffic                                                | App Transport Security as it comes: no exception of any kind                                                                                                                                                                                                                                                                          |
+| A crafted link making the app load something else                | The app claims no address (no Universal Links, no URL scheme); Google's return comes only from the session the app opened, checked and rebuilt before loading                                                                                                                                                                         |
+| JavaScript changing the app beyond colours                       | `BarrasDelSistema.ponTema`, `claro` or `oscuro`: the status bar text and the WebView background                                                                                                                                                                                                                                       |
+
 Every guard was **mutation-checked**: breaking each invariant on purpose makes its
 test fail. Vulnerabilities are reported privately: see [SECURITY.md](SECURITY.md).
 
@@ -181,7 +197,10 @@ npx cap sync android
 ```
 
 The app always loads the published web app: to try a web change inside the app,
-publish it first, or point `server.url` at your machine for a moment (never commit it).
+publish it first, or, on Android, point `server.url` at your machine for a moment (never
+commit it). On iOS that does not work: App Transport Security refuses `http`, the WebView
+only navigates within its app-bound domains, and Google's return needs the published
+site; it would take an `https` server on a host listed in `WKAppBoundDomains`.
 
 ## 📁 Project structure
 
@@ -192,6 +211,10 @@ android/                   the Android project
   app/src/main/java/…      MainActivity, the blocking plugins, and Google's sign-in
                            (GoogleEnPestanaPlugin opens it, VueltaDeGoogle takes its return)
   app/src/test/java/…      Robolectric tests
+ios/App/                   the iOS project
+  App/                     MainViewController, the same plugins in Swift, SoloElSitio
+  ReglasNativas/           what the app accepts (Google's trip and return, origins, theme),
+                           with its tests (swift test)
 tests/                     configuration tests (node:test)
 assets/                    icon and launch screen sources, and the brand stamps
 scripts/                   build-asset-sources.mjs
@@ -269,6 +292,48 @@ scripts/firmar-aab.sh   # asks the password without echo, builds and checks the 
 The script keeps the password in memory, passes it only to the Gradle process that signs,
 checks the bundle with `jarsigner` and compares its certificate with the upload key's.
 Raise `versionCode` before every upload: Play refuses one it has already seen.
+
+## 🍎 iOS
+
+The iOS app is the same shell: Capacitor 8 with Swift Package Manager (no CocoaPods),
+bundle `com.comebackgolf.app`, «Comeback» under the icon, iOS 17.4 or later (the first
+with the https returns Google's sign-in needs; Capacitor alone asks for 15), iPhone
+only, in portrait. Usage texts in English and Spanish (`InfoPlist.strings`). What it adds to the Android one is in the iOS table of [Security](#-security);
+Google's sign-in, which there opens in an authentication session, is explained in
+[docs/ios-google-sign-in.md](docs/ios-google-sign-in.md).
+
+You need **Xcode** (here on the external disk, `/Volumes/Datos/Xcode.app`, selected with
+`xcode-select`; its DerivedData on that disk too). To check that it builds, with no
+simulator and no signing:
+
+```bash
+npx cap sync ios
+(cd ios/App && xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+  -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build)
+(cd ios/App/ReglasNativas && swift test)   # the Swift rules, on the Mac
+```
+
+**On an iPhone:** connect it, open `ios/App/App.xcodeproj` (`npx cap open ios`), pick the
+phone and Run. Signing is automatic with the team `K3ZB78KK3A`: Xcode asks for the Apple
+account once and creates the certificate and the profile itself; none of them enters
+the repository (`*.p12`, `*.mobileprovision`, `*.p8` are ignored). The first run on the
+phone needs Developer Mode on and the developer trusted in Settings › General › VPN and
+Device Management.
+
+**Before Google's sign-in works,** the site must serve
+`/.well-known/apple-app-site-association` (see the doc above).
+
+**TestFlight, later:** Product › Archive in Xcode, then Distribute App › App Store Connect.
+It needs the app record in App Store Connect, raising `CURRENT_PROJECT_VERSION` on every
+upload, the privacy answers and «Sign in with Apple» next to Google (App Store rule 4.8).
+
+The icon and the launch screen come from the same sources as Android:
+
+```bash
+npx capacitor-assets generate --ios --iconBackgroundColor '#ddf478' \
+  --iconBackgroundColorDark '#ddf478' --splashBackgroundColor '#f8f7f2' \
+  --splashBackgroundColorDark '#222d24'
+```
 
 ## 🗺️ Roadmap
 

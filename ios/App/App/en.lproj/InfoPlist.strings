@@ -1,0 +1,3 @@
+/* Why the app asks for each permission, in English (also the Info.plist values) */
+"NSCameraUsageDescription" = "Comeback Golf uses the camera only when you choose to take a photo for your profile.";
+"NSLocationWhenInUseUsageDescription" = "Comeback Golf uses your location while you play to show you the hole map and the distance to the green.";
