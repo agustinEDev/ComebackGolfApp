@@ -274,3 +274,49 @@ final class RutasDeGoogleTests: XCTestCase {
         }
     }
 }
+
+final class PreguntaDeCapacitorTests: XCTestCase {
+
+    func testTheCookiePromptsOfCapacitorsBridgeScriptAreItsOwn() {
+        // As native-bridge.js writes them: JSON.stringify of { type } and { type, action, domain }
+        XCTAssertTrue(PreguntaDeCapacitor.esSuya(#"{"type":"CapacitorCookies.get"}"#))
+        XCTAssertTrue(PreguntaDeCapacitor.esSuya(
+            #"{"type":"CapacitorCookies.set","action":"__Host-x=1; HttpOnly","domain":"https://api.comebackgolf.com"}"#))
+        // Anything JSONSerialization reads as the same object, as Capacitor reads it
+        XCTAssertTrue(PreguntaDeCapacitor.esSuya(" { \"type\" : \"CapacitorCookies.set\" } "))
+        XCTAssertTrue(PreguntaDeCapacitor.esSuya(#"{"domain":"x","type":"CapacitorCookies.get","extra":[1]}"#))
+        // And any other Capacitor prompt a newer version could add
+        XCTAssertTrue(PreguntaDeCapacitor.esSuya(#"{"type":"CapacitorHttp.request"}"#))
+    }
+
+    func testEveryOtherPromptIsAPrompt() {
+        for texto in [
+            "", "¿Cuántos golpes?", "CapacitorCookies.get", #""CapacitorCookies.get""#,
+            #"["CapacitorCookies.get"]"#, #"{"type":1}"#, #"{"type":null}"#, #"{"tipo":"CapacitorCookies.get"}"#,
+            #"{"type":"capacitorCookies.get"}"#, #"{"type":"Cookies.get"}"#, "{", "null", "42"
+        ] {
+            XCTAssertFalse(PreguntaDeCapacitor.esSuya(texto), texto)
+        }
+    }
+}
+
+final class CarpetasSinCopiaTests: XCTestCase {
+
+    private let biblioteca = URL(fileURLWithPath: "/app/Library", isDirectory: true)
+    private let documentos = URL(fileURLWithPath: "/app/Documents", isDirectory: true)
+
+    func testTheWebViewFoldersAreMarkedBeforeTheWebViewCreatesThem() {
+        let carpetas = CarpetasSinCopia.aMarcar(biblioteca: biblioteca, documentos: documentos, dentro: [])
+        XCTAssertEqual(carpetas.map(\.path), ["/app/Documents", "/app/Library/WebKit", "/app/Library/Cookies"])
+    }
+
+    func testEveryFolderOfTheLibraryButTheCachesOnce() {
+        let dentro = ["Preferences", "Caches", "WebKit", "Application Support", "Cookies"]
+            .map { biblioteca.appendingPathComponent($0, isDirectory: true) }
+        let carpetas = CarpetasSinCopia.aMarcar(biblioteca: biblioteca, documentos: documentos, dentro: dentro)
+        XCTAssertEqual(carpetas.map(\.path).sorted(), [
+            "/app/Documents", "/app/Library/Application Support", "/app/Library/Cookies",
+            "/app/Library/Preferences", "/app/Library/WebKit"
+        ])
+    }
+}

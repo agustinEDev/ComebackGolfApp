@@ -16,7 +16,8 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
   reject every call (and the first two off in the configuration); the bridge only listens
   to the main frame of the site, and only reaches `BarrasDelSistema` and the `Console` log
   by name (never a class name, from which Capacitor would build a core plugin over a
-  blocking one, nor a Cordova call); app-bound domains (the site and its API), which also let
+  blocking one, nor a Cordova call);
+  Capacitor's cookie prompts (`window.prompt`, outside the bridge) answered with nothing; app-bound domains (the site and its API), which also let
   the service worker run; no backup of the app data; no App Transport Security exception;
   `BarrasDelSistema.ponTema` for the status bar; location and camera explained in English and Spanish.
   Google's sign-in opens in an authentication session that stops at the return the web page

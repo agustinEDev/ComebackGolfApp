@@ -915,6 +915,88 @@ test('iOS: no backup of the app data', () => {
     lee(`${IOS}/SceneDelegate.swift`),
     /func sceneDidEnterBackground[\s\S]*?SinCopiaDeSeguridad\.marca\(\)/,
   );
+  // The WebView folders are created and marked before the WebView writes to them,
+  // and marked again once a page has loaded
+  assert.match(
+    copia,
+    /CarpetasSinCopia\.aMarcar\(biblioteca: biblioteca, documentos: documentos, dentro: dentro\)/,
+  );
+  assert.match(
+    copia,
+    /createDirectory\(at: carpeta, withIntermediateDirectories: true\)/,
+  );
+  assert.match(
+    lee(`${REGLAS}/CarpetasSinCopia.swift`),
+    /static let delWebView = \["WebKit", "Cookies"\]/,
+  );
+  assert.match(
+    lee(`${IOS}/MainViewController.swift`),
+    /observe\(\\\.isLoading[\s\S]*?SinCopiaDeSeguridad\.marca\(\)/,
+  );
+});
+
+test('iOS: the cookie prompts of Capacitor never reach its cookie manager', () => {
+  // Capacitor answers some `window.prompt` calls itself, outside the bridge and its
+  // checks: `CapacitorCookies.set` writes any cookie (HttpOnly included) for any
+  // domain, and crashes the app on a malformed one. While that path exists, our
+  // proxy must stand in front of Capacitor's UI delegate
+  const capacitor = lee(`${CORE_IOS}/WebViewDelegationHandler.swift`);
+  if (
+    /runJavaScriptTextInputPanelWithPrompt[\s\S]*?CapacitorCookieManager/.test(
+      capacitor,
+    )
+  ) {
+    const vista = lee(`${IOS}/MainViewController.swift`);
+    assert.match(
+      vista,
+      /private var sinPreguntasDeCapacitor: SinPreguntasDeCapacitor\?/,
+    );
+    assert.match(
+      vista,
+      /SinPreguntasDeCapacitor\(destino: manejador\)[\s\S]*?webView\?\.uiDelegate = sinPreguntas/,
+    );
+    const proxy = lee(`${IOS}/SinPreguntasDeCapacitor.swift`);
+    // Capacitor's own prompts are answered with nothing; the rest goes to Capacitor
+    assert.match(
+      proxy,
+      /if PreguntaDeCapacitor\.esSuya\(prompt\) \{\s*completionHandler\(nil\)\s*return\s*\}/,
+    );
+    assert.doesNotMatch(proxy, /CapacitorCookieManager/);
+    // In the Sources build phase, not only declared
+    assert.match(
+      proyecto,
+      /\/\* SinPreguntasDeCapacitor\.swift in Sources \*\/,/,
+    );
+    // Installed before the first page loads
+    const alCargar = vista.slice(
+      vista.indexOf('override open func capacitorDidLoad()'),
+    );
+    assert.match(
+      alCargar.slice(0, alCargar.indexOf('\n    }\n')),
+      /cierraLasPreguntasDeCapacitor\(bridge\)/,
+    );
+    assert.match(proxy, /override func forwardingTarget\(for/);
+    assert.match(proxy, /override func responds\(to/);
+  }
+  // The payloads the rule recognises are the ones Capacitor's bridge script sends
+  const guion = lee(`${CORE_IOS}/assets/native-bridge.js`);
+  for (const tipo of [...guion.matchAll(/type: '(Capacitor\w*\.\w+)'/g)].map(
+    (m) => m[1],
+  )) {
+    assert.ok(tipo.startsWith('Capacitor'), tipo);
+  }
+  assert.match(
+    lee(`${REGLAS}/PreguntaDeCapacitor.swift`),
+    /tipo\.hasPrefix\("Capacitor"\)/,
+  );
+});
+
+test('iOS: no bridge, no app: the hardening fails closed', () => {
+  const vista = lee(`${IOS}/MainViewController.swift`);
+  assert.match(
+    vista,
+    /override open func capacitorDidLoad\(\) \{(?:\s*\/\/[^\n]*)*\s*guard let bridge else \{\s*fatalError\(/,
+  );
 });
 
 test('iOS: the app icon has no transparency', () => {

@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		532EFE131C29C5F71F9F764A /* SinPreguntasDeCapacitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDCCC8B6696BD41C05568D56 /* SinPreguntasDeCapacitor.swift */; };
 		16366D061A59B044384A5FBA /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 0BB7669866BBA4E90AE47C9C /* InfoPlist.strings */; };
 		3FB9D1B36FD2C444B11D4D98 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A84021CF26465E062C86CBBF /* MainViewController.swift */; };
 		E0A756840A288E55EEBC80BB /* BlockedHttpPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0711D4EB8BAFEA7EBF7D37F7 /* BlockedHttpPlugin.swift */; };
@@ -29,6 +30,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		DDCCC8B6696BD41C05568D56 /* SinPreguntasDeCapacitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SinPreguntasDeCapacitor.swift; sourceTree = "<group>"; };
 		4C7916A461B7C9E93D442B27 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		D3EDF940702DA07C25E9BCA1 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		A84021CF26465E062C86CBBF /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
@@ -86,6 +88,7 @@
 		504EC3061FED79650016851F /* App */ = {
 			isa = PBXGroup;
 			children = (
+				DDCCC8B6696BD41C05568D56 /* SinPreguntasDeCapacitor.swift */,
 				A84021CF26465E062C86CBBF /* MainViewController.swift */,
 				0711D4EB8BAFEA7EBF7D37F7 /* BlockedHttpPlugin.swift */,
 				593B4E7A973C3F87EB035ABA /* BlockedCookiesPlugin.swift */,
@@ -195,6 +198,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				532EFE131C29C5F71F9F764A /* SinPreguntasDeCapacitor.swift in Sources */,
 				3FB9D1B36FD2C444B11D4D98 /* MainViewController.swift in Sources */,
 				E0A756840A288E55EEBC80BB /* BlockedHttpPlugin.swift in Sources */,
 				4A2A0F680A5689F10AC6682F /* BlockedCookiesPlugin.swift in Sources */,

@@ -6,10 +6,16 @@ import UIKit
  */
 class MainViewController: CAPBridgeViewController {
 
+    /// Kept here: the WebView holds its UI delegate weakly
+    private var sinPreguntasDeCapacitor: SinPreguntasDeCapacitor?
+    /// Marks the new folders once a page has loaded (see SinCopiaDeSeguridad)
+    private var alCargar: NSKeyValueObservation?
+
     /// Before the first page loads: the bridge is built, the WebView has loaded nothing yet
     override open func capacitorDidLoad() {
+        // Without a bridge none of the hardening below would be installed
         guard let bridge else {
-            return
+            fatalError("The Capacitor bridge did not load: the app cannot be hardened")
         }
         // Registered over the core plugins of the same name: from now on every call
         // from JavaScript reaches a blocking plugin (see each class for why)
@@ -21,6 +27,13 @@ class MainViewController: CAPBridgeViewController {
         bridge.registerPluginInstance(BarrasDelSistemaPlugin())
 
         soloElSitioLlegaAlPuente(bridge)
+        cierraLasPreguntasDeCapacitor(bridge)
+
+        alCargar = webView?.observe(\.isLoading, options: [.new]) { _, cambio in
+            if cambio.newValue == false {
+                SinCopiaDeSeguridad.marca()
+            }
+        }
 
         // Until the page paints, the WebView shows its own background: the brand one
         // of the system theme. capacitor.config.json can only give one colour, the light one
@@ -28,6 +41,17 @@ class MainViewController: CAPBridgeViewController {
         view.backgroundColor = fondo
         webView?.backgroundColor = fondo
         webView?.scrollView.backgroundColor = fondo
+    }
+
+    /// Capacitor's UI delegate, put behind SinPreguntasDeCapacitor
+    private func cierraLasPreguntasDeCapacitor(_ bridge: CAPBridgeProtocol) {
+        guard let puente = bridge as? CapacitorBridge else {
+            fatalError("The Capacitor bridge is not the expected one: its cookie prompts cannot be closed")
+        }
+        let manejador = puente.webViewDelegationHandler
+        let sinPreguntas = SinPreguntasDeCapacitor(destino: manejador)
+        sinPreguntasDeCapacitor = sinPreguntas
+        webView?.uiDelegate = sinPreguntas
     }
 
     /// The message handler of the bridge, put back behind the check of SoloElSitio
