@@ -11,5 +11,16 @@
   "backgroundColor": "#f8f7f2",
   "android": {
     "allowMixedContent": false
+  },
+  "ios": {
+    "limitsNavigationsToAppBoundDomains": true
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": false
+    },
+    "CapacitorCookies": {
+      "enabled": false
+    }
   }
 }

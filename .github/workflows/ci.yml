@@ -437,7 +437,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      # The invariants of capacitor.config.json and the Android manifest
+      # The invariants of capacitor.config.json, the Android manifest and the iOS
+      # project (Info.plist, entitlements, plugins, icon), Capacitor iOS included
       - name: Configuration tests
         if: steps.hay.outputs.js == 'true'
         run: |
