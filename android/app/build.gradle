@@ -4,7 +4,7 @@ apply plugin: 'jacoco'
 // The release bundle is signed with the upload key (Play App Signing keeps the
 // app key). Nothing of it lives in the repository: scripts/firmar-aab.sh passes
 // the path, the alias and both passwords to this one Gradle process. With none of
-// them (the CI) the release builds unsigned; with only some, it is an error.
+// them (the CI) the release builds unsigned; with only some, a release task stops.
 def valoresDeFirma = [
     'CG_UPLOAD_KEYSTORE',
     'CG_UPLOAD_STORE_PASSWORD',
@@ -12,9 +12,13 @@ def valoresDeFirma = [
     'CG_UPLOAD_KEY_PASSWORD',
 ].collectEntries { [(it): System.getenv(it)] }
 def firmaCompleta = valoresDeFirma.values().every { it }
-if (!firmaCompleta && valoresDeFirma.values().any { it }) {
-    def faltan = valoresDeFirma.findAll { !it.value }.keySet().join(', ')
-    throw new GradleException("Release signing needs every value; missing: ${faltan}")
+def firmaAMedias = !firmaCompleta && valoresDeFirma.values().any { it }
+// Only a release task fails: a stray variable in a shell must not break debug builds
+gradle.taskGraph.whenReady { grafo ->
+    if (firmaAMedias && grafo.allTasks.any { it.name.contains('Release') }) {
+        def faltan = valoresDeFirma.findAll { !it.value }.keySet().join(', ')
+        throw new GradleException("Release signing needs every value; missing: ${faltan}")
+    }
 }
 
 android {

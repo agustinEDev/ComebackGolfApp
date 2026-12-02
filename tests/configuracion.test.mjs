@@ -404,7 +404,17 @@ test('the release build is signed from the environment only', () => {
   }
   // Applied to the release build type, and only when every value is there
   assert.match(gradle, /signingConfig\s*=?\s*signingConfigs\.release/);
-  assert.match(gradle, /firmaCompleta/);
+  // Every value, not any
+  assert.match(gradle, /firmaCompleta\s*=\s*valoresDeFirma\.values\(\)\.every/);
+  // Store and key passwords are not swapped
+  assert.match(
+    gradle,
+    /storePassword System\.getenv\('CG_UPLOAD_STORE_PASSWORD'\)/,
+  );
+  assert.match(
+    gradle,
+    /keyPassword System\.getenv\('CG_UPLOAD_KEY_PASSWORD'\)/,
+  );
 });
 
 test('no signing secret is written in the build files', () => {
@@ -425,8 +435,11 @@ test('half the signing values is an error, none is an unsigned build', () => {
     gradle,
     /if\s*\(\s*firmaCompleta\s*\)\s*\{\s*signingConfig\s*=\s*signingConfigs\.release\s*\}/,
   );
-  // Some but not all: a clear failure, never a half-signed bundle
+  // Some but not all: a clear failure, never a half-signed bundle, and only when a
+  // release task runs (a stray variable in a shell must not break debug builds)
   assert.match(gradle, /throw new GradleException\(/);
+  assert.match(gradle, /gradle\.taskGraph\.whenReady/);
+  assert.match(gradle, /Release/);
 });
 
 test('the signing script reads the password without echo and keeps it in memory', () => {
@@ -440,6 +453,18 @@ test('the signing script reads the password without echo and keeps it in memory'
   assert.doesNotMatch(script, /(PASSWORD|clave)[^\n]*>\s*[^&\s]/);
   assert.doesNotMatch(script, /^\s*export\s+CG_UPLOAD_(STORE|KEY)_PASSWORD/m);
   assert.match(script, /bundleRelease/);
+  assert.doesNotMatch(script, /set -[a-z]*x|xtrace/);
+  // Never downloads a package just before signing
+  assert.match(script, /npx --no-install cap sync android/);
+  assert.doesNotMatch(script, /npx (?!--no-install)/);
+  // The key password is asked too (blank: the store one), and keytool takes the
+  // store one from the environment, not from its arguments
+  assert.equal((script.match(/read -r -s/g) ?? []).length, 2);
+  assert.match(script, /-storepass:env/);
+  // A relative keystore path is made absolute: Gradle resolves it elsewhere
+  assert.match(script, /almacen="\$\(cd "\$\(dirname "\$almacen"\)" && pwd\)/);
+  // The real check: the bundle certificate is the upload key's
+  assert.match(script, /"\$huella_del_aab" != "\$huella_de_la_clave"/);
   // The bundle is checked: signed, and with the upload certificate
   assert.match(script, /jarsigner"?\s+-verify/);
   assert.match(script, /keytool"?\s+-list/);

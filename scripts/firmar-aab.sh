@@ -2,7 +2,7 @@
 # Builds the release bundle (.aab) for Google Play, signed with the upload key.
 #
 # The key stays outside the repository (by default in the material folder) and
-# its password is asked here, without echo: it lives only in this shell and in
+# its passwords are asked here, without echo: they live only in this shell and in
 # the environment of the one Gradle process that signs. Nothing is written to a
 # file. Play App Signing re-signs the bundle with the app key that Google keeps.
 #
@@ -21,42 +21,59 @@ if [[ ! -f "$almacen" ]]; then
   echo "No upload key at $almacen" >&2
   exit 1
 fi
+# Absolute: Gradle would resolve a relative path against android/app
+almacen="$(cd "$(dirname "$almacen")" && pwd)/$(basename "$almacen")"
 if [[ ! -x "$keytool" || ! -x "$jarsigner" ]]; then
   echo "No Java 21 at $JAVA_HOME (brew install openjdk@21)" >&2
   exit 1
 fi
 
-read -r -s -p "Upload key password: " clave
+read -r -s -p "Upload keystore password: " clave
+echo
+# A PKCS12 keystore (keytool's default) has one password for both; an old JKS
+# one may have another for the key
+read -r -s -p "Key password (Enter if it is the same): " clave_de_la_clave
 echo
 if [[ -z "$clave" ]]; then
   echo "Empty password" >&2
   exit 1
 fi
+clave_de_la_clave="${clave_de_la_clave:-$clave}"
 
-# The certificate of the upload key: the one the bundle has to carry
-huella_de_la_clave="$(
+# The certificate of the upload key: the one the bundle has to carry. keytool
+# takes the password from its environment, not from its arguments (ps shows those)
+if ! listado="$(
   CG_CLAVE="$clave" "$keytool" -list -v -keystore "$almacen" -alias "$alias_de_la_clave" \
-    -storepass:env CG_CLAVE | awk -F': ' '/SHA256:/ {print $2; exit}'
-)"
-if [[ -z "$huella_de_la_clave" ]]; then
+    -storepass:env CG_CLAVE 2>/dev/null
+)"; then
   echo "Could not read the upload key (wrong password or alias?)" >&2
+  exit 1
+fi
+huella_de_la_clave="$(awk -F': ' '/SHA256:/ {print $2; exit}' <<<"$listado")"
+if [[ -z "$huella_de_la_clave" ]]; then
+  echo "No SHA-256 fingerprint in the upload key" >&2
   exit 1
 fi
 
 cd "$raiz"
-npx cap sync android
+npx --no-install cap sync android
 (
   cd android
   CG_UPLOAD_KEYSTORE="$almacen" \
     CG_UPLOAD_STORE_PASSWORD="$clave" \
     CG_UPLOAD_KEY_ALIAS="$alias_de_la_clave" \
-    CG_UPLOAD_KEY_PASSWORD="$clave" \
+    CG_UPLOAD_KEY_PASSWORD="$clave_de_la_clave" \
     ./gradlew --no-daemon clean bundleRelease
 )
-unset clave
+unset clave clave_de_la_clave
 
 aab="$raiz/android/app/build/outputs/bundle/release/app-release.aab"
-"$jarsigner" -verify "$aab" >/dev/null
+# jarsigner catches a tampered bundle; it also passes an unsigned one, so the
+# real check is the next one: the bundle carries the upload certificate
+if ! "$jarsigner" -verify "$aab" >/dev/null; then
+  echo "The bundle does not verify: $aab" >&2
+  exit 1
+fi
 huella_del_aab="$(
   "$keytool" -printcert -jarfile "$aab" | awk -F': ' '/SHA256:/ {print $2; exit}'
 )"
