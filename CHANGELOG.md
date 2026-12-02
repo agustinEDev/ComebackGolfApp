@@ -8,6 +8,10 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 
 ### Added
 
+- **Signed release bundles for Google Play.** `scripts/firmar-aab.sh` asks the upload key
+  password without echo, builds `bundleRelease` signed with it and checks that the bundle
+  carries the upload certificate. The build reads the signing values from the environment
+  only: none means an unsigned build (the CI), some means a clear error.
 - **The system bars follow the web app's theme.** A plugin, `BarrasDelSistema`, with one method
   (`ponTema`, `claro` or `oscuro`) paints the strips Capacitor leaves around a WebView older than
   140 and sets the colour of the status and navigation bar icons. Until the web app speaks, the

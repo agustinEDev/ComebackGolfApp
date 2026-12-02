@@ -1,6 +1,22 @@
 apply plugin: 'com.android.application'
 apply plugin: 'jacoco'
 
+// The release bundle is signed with the upload key (Play App Signing keeps the
+// app key). Nothing of it lives in the repository: scripts/firmar-aab.sh passes
+// the path, the alias and both passwords to this one Gradle process. With none of
+// them (the CI) the release builds unsigned; with only some, it is an error.
+def valoresDeFirma = [
+    'CG_UPLOAD_KEYSTORE',
+    'CG_UPLOAD_STORE_PASSWORD',
+    'CG_UPLOAD_KEY_ALIAS',
+    'CG_UPLOAD_KEY_PASSWORD',
+].collectEntries { [(it): System.getenv(it)] }
+def firmaCompleta = valoresDeFirma.values().every { it }
+if (!firmaCompleta && valoresDeFirma.values().any { it }) {
+    def faltan = valoresDeFirma.findAll { !it.value }.keySet().join(', ')
+    throw new GradleException("Release signing needs every value; missing: ${faltan}")
+}
+
 android {
     namespace = "com.comebackgolf.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -16,12 +32,25 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (firmaCompleta) {
+                storeFile file(System.getenv('CG_UPLOAD_KEYSTORE'))
+                storePassword System.getenv('CG_UPLOAD_STORE_PASSWORD')
+                keyAlias System.getenv('CG_UPLOAD_KEY_ALIAS')
+                keyPassword System.getenv('CG_UPLOAD_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         debug {
             // JaCoCo coverage of the Robolectric unit tests
             enableUnitTestCoverage true
         }
         release {
+            if (firmaCompleta) {
+                signingConfig = signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

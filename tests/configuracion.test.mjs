@@ -381,3 +381,66 @@ test('the system bars plugin is the only one of ours with methods, and takes one
   assert.ok(registro > -1 && registro < actividad.indexOf('super.onCreate'));
   assert.deepEqual(metodos(lee(`${PAQUETE}/GoogleEnPestanaPlugin.java`)), []);
 });
+
+// The release bundle is signed with the upload key, and nothing of it lives in
+// the repository: the path, the alias and both passwords come from the
+// environment of the one process that builds it (scripts/firmar-aab.sh)
+const VARIABLES_DE_FIRMA = [
+  'CG_UPLOAD_KEYSTORE',
+  'CG_UPLOAD_STORE_PASSWORD',
+  'CG_UPLOAD_KEY_ALIAS',
+  'CG_UPLOAD_KEY_PASSWORD',
+];
+
+test('the release build is signed from the environment only', () => {
+  const gradle = lee('android/app/build.gradle');
+  assert.match(gradle, /signingConfigs\s*\{[\s\S]*release\s*\{/);
+  for (const variable of VARIABLES_DE_FIRMA) {
+    assert.match(
+      gradle,
+      new RegExp(`System\\.getenv\\('${variable}'\\)`),
+      variable,
+    );
+  }
+  // Applied to the release build type, and only when every value is there
+  assert.match(gradle, /signingConfig\s*=?\s*signingConfigs\.release/);
+  assert.match(gradle, /firmaCompleta/);
+});
+
+test('no signing secret is written in the build files', () => {
+  for (const ruta of [
+    'android/app/build.gradle',
+    'android/gradle.properties',
+  ]) {
+    const texto = lee(ruta);
+    assert.doesNotMatch(texto, /(store|key)Password\s*=?\s*['"]/i, ruta);
+    assert.doesNotMatch(texto, /storeFile\s*=?\s*file\(\s*['"]/, ruta);
+  }
+});
+
+test('half the signing values is an error, none is an unsigned build', () => {
+  const gradle = lee('android/app/build.gradle');
+  // None: the CI builds the release unsigned, as before
+  assert.match(
+    gradle,
+    /if\s*\(\s*firmaCompleta\s*\)\s*\{\s*signingConfig\s*=\s*signingConfigs\.release\s*\}/,
+  );
+  // Some but not all: a clear failure, never a half-signed bundle
+  assert.match(gradle, /throw new GradleException\(/);
+});
+
+test('the signing script reads the password without echo and keeps it in memory', () => {
+  const ruta = 'scripts/firmar-aab.sh';
+  assert.ok(existsSync(`${raiz}${ruta}`), ruta);
+  const script = lee(ruta);
+  assert.match(script, /^#!\/usr\/bin\/env bash/);
+  assert.match(script, /set -euo pipefail/);
+  assert.match(script, /read -r -s/);
+  // Passed only to the Gradle process, never written to a file
+  assert.doesNotMatch(script, /(PASSWORD|clave)[^\n]*>\s*[^&\s]/);
+  assert.doesNotMatch(script, /^\s*export\s+CG_UPLOAD_(STORE|KEY)_PASSWORD/m);
+  assert.match(script, /bundleRelease/);
+  // The bundle is checked: signed, and with the upload certificate
+  assert.match(script, /jarsigner"?\s+-verify/);
+  assert.match(script, /keytool"?\s+-list/);
+});
