@@ -68,6 +68,7 @@ quick rounds and hole-by-hole scoring that keeps working without coverage.
 - [Getting started](#-getting-started)
 - [Project structure](#-project-structure)
 - [Icons and launch screen](#-icons-and-launch-screen)
+- [Release bundle for Google Play](#-release-bundle-for-google-play)
 - [Roadmap](#%EF%B8%8F-roadmap)
 
 ## ⛳ What it is
@@ -251,6 +252,23 @@ that signs the app. Until that file exists, a test device approves the link by h
 ```bash
 adb shell pm set-app-links --package com.comebackgolf.app 1 www.comebackgolf.com
 ```
+
+## 📦 Release bundle for Google Play
+
+Play App Signing keeps the app key; each bundle we upload is signed with our **upload key**,
+which never enters the repository (`*.jks` is ignored). `android/app/build.gradle` reads the
+keystore path, the alias and both passwords from `CG_UPLOAD_KEYSTORE`,
+`CG_UPLOAD_STORE_PASSWORD`, `CG_UPLOAD_KEY_ALIAS` and `CG_UPLOAD_KEY_PASSWORD`. With none of
+them, as in the CI, the release builds unsigned; with only some, the build stops and names
+the missing ones.
+
+```bash
+scripts/firmar-aab.sh   # asks the password without echo, builds and checks the bundle
+```
+
+The script keeps the password in memory, passes it only to the Gradle process that signs,
+checks the bundle with `jarsigner` and compares its certificate with the upload key's.
+Raise `versionCode` before every upload: Play refuses one it has already seen.
 
 ## 🗺️ Roadmap
 
