@@ -132,18 +132,20 @@ first line reached `develop`. What it guarantees, and how it is checked:
 | Files of the device shared with other apps                       | The FileProvider only covers the cache and the app's own camera photos, and is not exported                                                                   | Configuration tests                          |
 | The signing key published                                        | Keys never tracked; the CI checks the tree and the whole history                                                                                              | CI guard with its own tests                  |
 
-On iOS the same guarantees, in Swift (`ios/App/App`), checked by the configuration tests
-and by `swift test` on the rules that decide what the app accepts (`ios/App/ReglasNativas`):
+On iOS the same guarantees, in Swift (`ios/App/App`). The CI checks them with the
+configuration tests; the rules that decide what the app accepts (`ios/App/ReglasNativas`)
+have their own tests, run on a Mac with `swift test` (not in the CI yet), and the iOS
+build is checked on a Mac too:
 
-| Risk                                                | Defence on iOS                                                                                                                                                |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A frame of another origin calling native code       | Every message to the bridge is checked: only the main frame of the site's origin reaches a plugin (`SoloElSitio`)                                             |
-| Native HTTP, cookies or server path from JavaScript | `CapacitorHttp` and `CapacitorCookies` off in the configuration, and the three core plugins replaced on the bridge by ones that reject every call             |
-| The WebView leaving the site                        | App-bound domains: the site and its API only (also what lets the service worker run in a `WKWebView`)                                                         |
-| The session cloned through a backup                 | Documents and Library (but its caches) excluded from iCloud and computer backups, at launch and on leaving the foreground                                     |
-| Cleartext traffic                                   | App Transport Security as it comes: no exception of any kind                                                                                                  |
-| A crafted link making the app load something else   | The app claims no address (no Universal Links, no URL scheme); Google's return comes only from the session the app opened, checked and rebuilt before loading |
-| JavaScript changing the app beyond colours          | `BarrasDelSistema.ponTema`, `claro` or `oscuro`: the status bar text and the WebView background                                                               |
+| Risk                                                             | Defence on iOS                                                                                                                                                                                                                                                                                                                        |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A frame of another origin calling native code                    | Every message to the bridge is checked: only the main frame of the site's origin reaches a plugin (`SoloElSitio`)                                                                                                                                                                                                                     |
+| Native HTTP, cookies, server path or system bars from JavaScript | Only two plugins are reachable, by name: `BarrasDelSistema` and Capacitor's `Console` log. No class name (Capacitor would build a core plugin from one), no Cordova call. `CapacitorHttp` and `CapacitorCookies` are also off in the configuration, and the HTTP, cookies and WebView plugins replaced by ones that reject every call |
+| The WebView leaving the site                                     | App-bound domains: the site and its API only (also what lets the service worker run in a `WKWebView`)                                                                                                                                                                                                                                 |
+| The session cloned through a backup                              | Documents and Library (but its caches) excluded from iCloud and computer backups, at launch and on leaving the foreground                                                                                                                                                                                                             |
+| Cleartext traffic                                                | App Transport Security as it comes: no exception of any kind                                                                                                                                                                                                                                                                          |
+| A crafted link making the app load something else                | The app claims no address (no Universal Links, no URL scheme); Google's return comes only from the session the app opened, checked and rebuilt before loading                                                                                                                                                                         |
+| JavaScript changing the app beyond colours                       | `BarrasDelSistema.ponTema`, `claro` or `oscuro`: the status bar text and the WebView background                                                                                                                                                                                                                                       |
 
 Every guard was **mutation-checked**: breaking each invariant on purpose makes its
 test fail. Vulnerabilities are reported privately: see [SECURITY.md](SECURITY.md).
@@ -195,7 +197,10 @@ npx cap sync android
 ```
 
 The app always loads the published web app: to try a web change inside the app,
-publish it first, or point `server.url` at your machine for a moment (never commit it).
+publish it first, or, on Android, point `server.url` at your machine for a moment (never
+commit it). On iOS that does not work: App Transport Security refuses `http`, the WebView
+only navigates within its app-bound domains, and Google's return needs the published
+site; it would take an `https` server on a host listed in `WKAppBoundDomains`.
 
 ## 📁 Project structure
 
@@ -292,8 +297,8 @@ Raise `versionCode` before every upload: Play refuses one it has already seen.
 
 The iOS app is the same shell: Capacitor 8 with Swift Package Manager (no CocoaPods),
 bundle `com.comebackgolf.app`, «Comeback» under the icon, iOS 17.4 or later (the first
-with the https returns Google's sign-in needs; Capacitor alone asks for 15), portrait
-on the iPhone and every orientation on the iPad. What it adds to the Android one is in the iOS table of [Security](#-security);
+with the https returns Google's sign-in needs; Capacitor alone asks for 15), iPhone
+only, in portrait. Usage texts in English and Spanish (`InfoPlist.strings`). What it adds to the Android one is in the iOS table of [Security](#-security);
 Google's sign-in, which there opens in an authentication session, is explained in
 [docs/ios-google-sign-in.md](docs/ios-google-sign-in.md).
 

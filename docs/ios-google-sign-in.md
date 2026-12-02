@@ -74,8 +74,17 @@ systems.
 
 - **The app needs iOS 17.4 or later**, above Capacitor 8's minimum (iOS 15): older
   iPhones cannot install it.
-- The first time, iOS asks «"Comeback" quiere usar "comebackgolf.com" para iniciar
-  sesión»: that is the system sheet of every authentication session.
+- **Privacy:** the session is not ephemeral (`prefersEphemeralWebBrowserSession =
+false`), so it shares Safari's cookies: a user already signed in to Google in Safari
+  only picks the account, as with a Custom Tab on Android, and Google sees the same
+  browser session. Because of that sharing, iOS asks every time «"Comeback" quiere usar
+  "comebackgolf.com" para iniciar sesión» (in English, «wants to use comebackgolf.com to
+  sign in»): that alert comes from the system and cannot be removed without making the
+  session ephemeral.
+- Only a main-frame navigation started by the main frame of the site opens the session,
+  and only for Google's two authorization paths (`/o/oauth2/v2/auth`, `/o/oauth2/auth`)
+  as written. Once it is Google's sign-in, the WebView never loads it: if the session
+  cannot start, the page is told (a `focus` event) instead of sending Google to Safari.
 - The web credentials domain also lets iOS offer the passwords saved for
   www.comebackgolf.com in the app's sign-in form (Password AutoFill).
 - Not tried on a device yet: no simulator runtime is installed and the app is not

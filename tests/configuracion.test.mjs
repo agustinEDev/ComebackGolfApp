@@ -563,16 +563,17 @@ test('iOS: the deployment target is 17.4, the first with https returns for Googl
   );
 });
 
-test('iOS: the iPhone stays in portrait, the iPad turns', () => {
+test('iOS: an iPhone app, in portrait', () => {
+  // Owner decision: iPhone only. No iPad, so no iPad orientations
+  const familias = ajustes('TARGETED_DEVICE_FAMILY');
+  assert.ok(familias.length > 0);
+  for (const familia of familias) assert.equal(familia, '1');
   assert.deepEqual(listaDe(plist, 'UISupportedInterfaceOrientations'), [
     'UIInterfaceOrientationPortrait',
   ]);
-  assert.deepEqual(listaDe(plist, 'UISupportedInterfaceOrientations~ipad'), [
-    'UIInterfaceOrientationPortrait',
-    'UIInterfaceOrientationPortraitUpsideDown',
-    'UIInterfaceOrientationLandscapeLeft',
-    'UIInterfaceOrientationLandscapeRight',
-  ]);
+  assert.doesNotMatch(plist, /UISupportedInterfaceOrientations~ipad/);
+  // Every iPhone that runs iOS 17.4 is arm64
+  assert.deepEqual(listaDe(plist, 'UIRequiredDeviceCapabilities'), ['arm64']);
 });
 
 test('iOS: Capacitor is the same version as on Android, by Swift Package Manager', () => {
@@ -731,6 +732,50 @@ test('iOS: the bridge only listens to the main frame of the site', () => {
   );
 });
 
+test('iOS: the bridge only reaches the plugins the web app uses, by name', () => {
+  // Capacitor builds a plugin from any Objective-C class name it is sent
+  // (`NSClassFromString(call.pluginId)`): `CAPHttpPlugin` would put the core HTTP
+  // plugin back over the blocking one. While that fallback exists, every message
+  // must go through the allowlist of SoloElSitio
+  const capacitor = lee(`${CORE_IOS}/CapacitorBridge.swift`);
+  const despacho = capacitor.slice(capacitor.indexOf('func handleJSCall('));
+  if (/NSClassFromString\(call\.pluginId\)/.test(despacho)) {
+    const guarda = lee(`${IOS}/SoloElSitio.swift`);
+    assert.match(
+      guarda,
+      /PuertaDelPuente\.deja\(tipo: cuerpo\?\["type"\] as\? String, plugin: cuerpo\?\["pluginId"\] as\? String\)/,
+    );
+    // Forwarded only after that check, once
+    assert.equal(
+      (guarda.match(/destino\?\.userContentController/g) ?? []).length,
+      1,
+    );
+    assert.ok(
+      guarda.indexOf('PuertaDelPuente.deja') <
+        guarda.indexOf('destino?.userContentController'),
+    );
+  }
+  const puerta = lee(`${REGLAS}/PuertaDelPuente.swift`);
+  // Our system bars, and Capacitor's console log (its own bridge script calls it).
+  // Not the core plugins (HTTP, cookies, WebView, SystemBars), not class names, not
+  // Cordova
+  assert.match(
+    puerta,
+    /static let permitidos: Set<String> = \["BarrasDelSistema", "Console"\]/,
+  );
+  assert.equal(
+    pluginSwift(lee(`${IOS}/BarrasDelSistemaPlugin.swift`)).nombre,
+    'BarrasDelSistema',
+  );
+  assert.match(
+    lee(`${CORE_IOS}/Plugins/Console.swift`),
+    /public let jsName = "Console"/,
+  );
+  assert.match(puerta, /case "message":/);
+  assert.match(puerta, /case "js\.error":/);
+  assert.doesNotMatch(puerta, /case "cordova"/);
+});
+
 test('iOS: the plugin that opens Google has the Android name and adds no method', () => {
   const plugin = lee(`${IOS}/GoogleEnPestanaPlugin.swift`);
   const { nombre, metodos: suyos } = pluginSwift(plugin);
@@ -752,6 +797,20 @@ test('iOS: the plugin that opens Google has the Android name and adds no method'
     /SalidaAGoogle\.sigueViva\(desde: salida, ahora: Date\(\)\)/,
   );
   assert.doesNotMatch(plugin, /UIApplication\.shared\.open/);
+  // Once it is Google's sign-in, the WebView never loads it and Capacitor never sends
+  // it to Safari (a dead end there): if the session cannot start, the page is told
+  assert.match(plugin, /abre\(url, ida\)\s*return true/);
+  assert.match(
+    plugin,
+    /guard nueva\.start\(\) else \{\s*avisaDeQueVolvio\(\)\s*return\s*\}/,
+  );
+  // Only a main-frame navigation that the main frame of the site started
+  assert.match(plugin, /IdaAGoogle\.laPideElSitio\(/);
+  assert.match(plugin, /navigationAction\.targetFrame\?\.isMainFrame/);
+  // The sheet hangs from the app's own window, never from a window of no scene
+  assert.match(plugin, /bridge\?\.webView\?\.window/);
+  assert.match(plugin, /UIWindowScene/);
+  assert.doesNotMatch(plugin, /ASPresentationAnchor\(\)/);
 });
 
 test('iOS: the session stops only at the returns of the site that Android knows', () => {
@@ -760,7 +819,13 @@ test('iOS: the session stops only at the returns of the site that Android knows'
   // Google's sign-in, as Android recognises it
   assert.match(ida, /static let google = "accounts\.google\.com"/);
   assert.match(android, /GOOGLE = "accounts\.google\.com";/);
-  assert.match(ida, /static let oauth = "\/o\/oauth2\/"/);
+  // Its two authorization paths, compared as written: no prefix, no dot segments
+  assert.match(
+    ida,
+    /static let autorizaciones = \["\/o\/oauth2\/v2\/auth", "\/o\/oauth2\/auth"\]/,
+  );
+  assert.match(ida, /autorizaciones\.contains\(partes\.percentEncodedPath\)/);
+  assert.doesNotMatch(ida, /hasPrefix/);
   // The web's return, which it asks for on iOS today, and the app's one (Android)
   const rutaDeLaApp = lee(`${PAQUETE}/VueltaDeGoogle.java`).match(
     /RUTA = "([^"]+)";/,
@@ -796,7 +861,16 @@ test('iOS: the system bars plugin has the Android name and its one method', () =
   assert.match(lee(`${REGLAS}/Tema.swift`), /case claro\s+case oscuro/);
 });
 
-test('iOS: only the permissions the web app uses, explained in Spanish', () => {
+/** The values of a .strings file. */
+const textos = (ruta) =>
+  Object.fromEntries(
+    [...lee(ruta).matchAll(/^"(\w+)" = "([^"]*)";$/gm)].map((m) => [
+      m[1],
+      m[2],
+    ]),
+  );
+
+test('iOS: only the permissions the web app uses, explained in English and Spanish', () => {
   const usos = [...plist.matchAll(/<key>(NS\w+UsageDescription)<\/key>/g)]
     .map((m) => m[1])
     .sort();
@@ -806,13 +880,25 @@ test('iOS: only the permissions the web app uses, explained in Spanish', () => {
     'NSCameraUsageDescription',
     'NSLocationWhenInUseUsageDescription',
   ]);
+  // The development region is English: the Info.plist holds the English texts, and
+  // each language its own InfoPlist.strings, so a phone in Spanish shows Spanish
+  assert.equal(dePlist('CFBundleDevelopmentRegion'), 'en');
+  const ingles = textos(`${IOS}/en.lproj/InfoPlist.strings`);
+  const espanol = textos(`${IOS}/es.lproj/InfoPlist.strings`);
   for (const clave of usos) {
-    const texto = dePlist(clave);
-    assert.match(texto, /^Comeback Golf usa /, clave);
-    assert.match(texto, /[áéíóúñ]/, `${clave}: in Spanish`);
+    assert.equal(ingles[clave], dePlist(clave), clave);
+    assert.match(ingles[clave], /^Comeback Golf uses /, clave);
+    assert.match(espanol[clave], /^Comeback Golf usa /, clave);
+    assert.match(espanol[clave], /[áéíóúñ]/, `${clave}: in Spanish`);
   }
-  assert.match(dePlist('NSLocationWhenInUseUsageDescription'), /mapa del hoyo/);
-  assert.match(dePlist('NSCameraUsageDescription'), /foto para tu perfil/);
+  assert.match(espanol.NSLocationWhenInUseUsageDescription, /mapa del hoyo/);
+  assert.match(espanol.NSCameraUsageDescription, /foto para tu perfil/);
+  assert.match(ingles.NSLocationWhenInUseUsageDescription, /hole map/);
+  // Both files reach the app, and Spanish is a language of the project
+  assert.match(proyecto, /InfoPlist\.strings in Resources/);
+  assert.match(proyecto, /path = en\.lproj\/InfoPlist\.strings;/);
+  assert.match(proyecto, /path = es\.lproj\/InfoPlist\.strings;/);
+  assert.match(proyecto, /knownRegions = \([^)]*\bes,/);
 });
 
 test('iOS: no backup of the app data', () => {

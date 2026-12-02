@@ -9,6 +9,10 @@ import WebKit
  a frame of another origin inside the web app could call the plugins. On Android
  the bridge is limited to the main frame of the site by an origin rule; here every
  message is checked before it reaches Capacitor.
+
+ And only calls to the plugins the web app uses get through, by name
+ (PuertaDelPuente): Capacitor would otherwise build a core plugin from any class
+ name it is sent, over the blocking ones.
  */
 final class SoloElSitio: NSObject, WKScriptMessageHandler {
 
@@ -25,10 +29,12 @@ final class SoloElSitio: NSObject, WKScriptMessageHandler {
     func userContentController(_ controlador: WKUserContentController, didReceive mensaje: WKScriptMessage) {
         let marco = mensaje.frameInfo
         let delMarco = marco.securityOrigin
+        let cuerpo = mensaje.body as? [String: Any]
         guard
             marco.isMainFrame,
             let origen,
-            origen.es(protocolo: delMarco.protocol, host: delMarco.host, puerto: delMarco.port)
+            origen.es(protocolo: delMarco.protocol, host: delMarco.host, puerto: delMarco.port),
+            PuertaDelPuente.deja(tipo: cuerpo?["type"] as? String, plugin: cuerpo?["pluginId"] as? String)
         else {
             return
         }

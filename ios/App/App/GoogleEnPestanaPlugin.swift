@@ -1,6 +1,7 @@
 import AuthenticationServices
 import Capacitor
 import ReglasNativas
+import UIKit
 import WebKit
 
 /**
@@ -21,7 +22,7 @@ import WebKit
  An https return needs iOS 17.4, the app's deployment target: there is no other path.
  */
 @objc(GoogleEnPestanaPlugin)
-public class GoogleEnPestanaPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresentationContextProviding {
+public class GoogleEnPestanaPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "GoogleEnPestanaPlugin"
     public let jsName = "GoogleEnPestana"
     public let pluginMethods: [CAPPluginMethod] = []
@@ -31,22 +32,39 @@ public class GoogleEnPestanaPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthentica
     /// Which trip is the current one: the end of a replaced session is ignored
     private var intento = 0
 
+    /// Keeps the window the sheet hangs from (the session holds it weakly)
+    private var ancla: Ancla?
+
     /**
-     - Returns: true when the page was opened in a session; nil to let Capacitor do
-       what it does with any other address
+     - Returns: true when it is Google's sign-in, which the WebView never loads; nil to
+       let Capacitor do what it does with any other address
      */
     override public func shouldOverrideLoad(_ navigationAction: WKNavigationAction) -> NSNumber? {
+        // Optional on purpose: WebKit can leave it nil although Swift says it is not
+        let deDonde: WKFrameInfo? = navigationAction.sourceFrame
+        let origen = deDonde.map {
+            (protocolo: $0.securityOrigin.protocol, host: $0.securityOrigin.host, puerto: $0.securityOrigin.port)
+        }
         guard
+            IdaAGoogle.laPideElSitio(
+                destinoPrincipal: navigationAction.targetFrame?.isMainFrame,
+                origenPrincipal: deDonde?.isMainFrame,
+                origen: origen,
+                sitio: Origen(bridge?.config.serverURL)
+            ),
             let url = navigationAction.request.url,
             let sitio = Sitio(bridge?.config.serverURL),
             let ida = IdaAGoogle.de(url, sitio: sitio)
         else {
             return nil
         }
-        return abre(url, ida) ? true : nil
+        // Cancelled for the WebView whatever happens: Capacitor would send it to Safari,
+        // where its return finds no `state` and no verifier
+        abre(url, ida)
+        return true
     }
 
-    private func abre(_ url: URL, _ ida: IdaAGoogle) -> Bool {
+    private func abre(_ url: URL, _ ida: IdaAGoogle) {
         sesion?.cancel()
         intento += 1
         let este = intento
@@ -58,14 +76,30 @@ public class GoogleEnPestanaPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthentica
                 self?.termina(este, ida, salida, vuelta)
             }
         }
-        nueva.presentationContextProvider = self
-        // The Google account the user already has in Safari, as a Custom Tab does on Android
+        guard let ventana = ventanaDeLaApp() else {
+            avisaDeQueVolvio()
+            return
+        }
+        let ancla = Ancla(ventana)
+        self.ancla = ancla
+        nueva.presentationContextProvider = ancla
+        // The Google account the user already has in Safari, as a Custom Tab does on
+        // Android. iOS first asks whether the app may use comebackgolf.com to sign in
         nueva.prefersEphemeralWebBrowserSession = false
         guard nueva.start() else {
-            return false
+            avisaDeQueVolvio()
+            return
         }
         sesion = nueva
-        return true
+    }
+
+    /// The window of the WebView, or the key window of the app's scene
+    private func ventanaDeLaApp() -> UIWindow? {
+        if let ventana = bridge?.webView?.window {
+            return ventana
+        }
+        let escenas = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return escenas.lazy.compactMap { $0.keyWindow ?? $0.windows.first }.first
     }
 
     private func termina(_ este: Int, _ ida: IdaAGoogle, _ salida: Date, _ vuelta: URL?) {
@@ -73,6 +107,7 @@ public class GoogleEnPestanaPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthentica
             return
         }
         sesion = nil
+        ancla = nil
         guard
             let vuelta,
             SalidaAGoogle.sigueViva(desde: salida, ahora: Date()),
@@ -94,8 +129,18 @@ public class GoogleEnPestanaPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthentica
     private func avisaDeQueVolvio() {
         bridge?.webView?.evaluateJavaScript("window.dispatchEvent(new Event('focus'))")
     }
+}
 
-    public func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
-        return bridge?.viewController?.view.window ?? ASPresentationAnchor()
+/// Where the session's sheet appears: always a window of the app's scene
+private final class Ancla: NSObject, ASWebAuthenticationPresentationContextProviding {
+
+    private let ventana: UIWindow
+
+    init(_ ventana: UIWindow) {
+        self.ventana = ventana
+    }
+
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        return ventana
     }
 }

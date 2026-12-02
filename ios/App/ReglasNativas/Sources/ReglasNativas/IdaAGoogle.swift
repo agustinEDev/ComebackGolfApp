@@ -12,7 +12,9 @@ import Foundation
 public struct IdaAGoogle: Equatable {
 
     public static let google = "accounts.google.com"
-    public static let oauth = "/o/oauth2/"
+    /// Google's authorization endpoints, compared as written: no prefix, so no
+    /// `..` or `%2e` path can reach any other page of that host
+    public static let autorizaciones = ["/o/oauth2/v2/auth", "/o/oauth2/auth"]
 
     /**
      The returns the session may stop at: the web's own, which the web page asks for
@@ -44,7 +46,7 @@ public struct IdaAGoogle: Equatable {
             partes.password == nil,
             partes.port == nil,
             partes.percentEncodedHost == google,
-            partes.percentEncodedPath.hasPrefix(oauth),
+            autorizaciones.contains(partes.percentEncodedPath),
             let elementos = partes.queryItems,
             let vuelta = unico("redirect_uri", en: elementos),
             let estado = opcional("state", en: elementos),
@@ -57,6 +59,29 @@ public struct IdaAGoogle: Equatable {
             return nil
         }
         return IdaAGoogle(host: sitio.host, ruta: destino.percentEncodedPath, estado: estado)
+    }
+
+    /**
+     Whether the navigation to Google is the site's own: it replaces the main frame,
+     and the main frame of the site started it. Not a new window, not an iframe,
+     not a page of another origin.
+
+     - Parameters:
+       - destinoPrincipal: `navigationAction.targetFrame?.isMainFrame` (nil: a new window)
+       - origenPrincipal: `navigationAction.sourceFrame.isMainFrame`
+       - origen: protocol, host and port of the frame that started it
+       - sitio: the origin of the site the app loads
+     */
+    public static func laPideElSitio(
+        destinoPrincipal: Bool?,
+        origenPrincipal: Bool?,
+        origen: (protocolo: String, host: String, puerto: Int)?,
+        sitio: Origen?
+    ) -> Bool {
+        guard destinoPrincipal == true, origenPrincipal == true, let origen, let sitio else {
+            return false
+        }
+        return sitio.es(protocolo: origen.protocolo, host: origen.host, puerto: origen.puerto)
     }
 
     /// The value of a parameter that appears once; nil if it is missing or repeated

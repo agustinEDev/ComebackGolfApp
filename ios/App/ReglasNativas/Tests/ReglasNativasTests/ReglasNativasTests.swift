@@ -199,3 +199,78 @@ final class TemaTests: XCTestCase {
         }
     }
 }
+
+final class PuertaDelPuenteTests: XCTestCase {
+
+    func testOnlyThePluginsTheWebAppUsesAreReached() {
+        XCTAssertTrue(PuertaDelPuente.deja(tipo: "message", plugin: "BarrasDelSistema"))
+        XCTAssertTrue(PuertaDelPuente.deja(tipo: "message", plugin: "Console"))
+    }
+
+    func testNoPluginIsReachedByItsClassNameOrAnyOtherName() {
+        // A class name makes Capacitor build a fresh core plugin over the blocking one
+        for plugin in [
+            "CAPHttpPlugin", "CAPCookiesPlugin", "CAPWebViewPlugin", "CAPSystemBarsPlugin",
+            "CAPConsolePlugin", "BlockedHttpPlugin", "BarrasDelSistemaPlugin", "GoogleEnPestanaPlugin",
+            "CapacitorHttp", "CapacitorCookies", "WebView", "SystemBars", "GoogleEnPestana",
+            "App", "", "barrasdelsistema", "BarrasDelSistema ", "Console\u{0}"
+        ] {
+            XCTAssertFalse(PuertaDelPuente.deja(tipo: "message", plugin: plugin), plugin)
+        }
+        XCTAssertFalse(PuertaDelPuente.deja(tipo: "message", plugin: nil))
+    }
+
+    func testCordovaCallsNeverPassAndErrorsOnlyGetLogged() {
+        XCTAssertFalse(PuertaDelPuente.deja(tipo: "cordova", plugin: "BarrasDelSistema"))
+        XCTAssertFalse(PuertaDelPuente.deja(tipo: "cordova", plugin: "CAPHttpPlugin"))
+        XCTAssertTrue(PuertaDelPuente.deja(tipo: "js.error", plugin: nil))
+        for tipo in [nil, "", "Message", "other"] {
+            XCTAssertFalse(PuertaDelPuente.deja(tipo: tipo, plugin: "BarrasDelSistema"), String(describing: tipo))
+        }
+    }
+}
+
+final class MarcosDeLaIdaTests: XCTestCase {
+
+    private let sitio = Origen(URL(string: "https://www.comebackgolf.com"))
+
+    func testOnlyAMainFrameNavigationStartedByTheSiteOpensGoogle() {
+        XCTAssertTrue(IdaAGoogle.laPideElSitio(
+            destinoPrincipal: true, origenPrincipal: true,
+            origen: ("https", "www.comebackgolf.com", 0), sitio: sitio))
+    }
+
+    func testAnythingElseDoesNot() {
+        let casos: [(Bool?, Bool?, (String, String, Int)?, Origen?)] = [
+            (nil, true, ("https", "www.comebackgolf.com", 0), sitio),   // a new window
+            (false, true, ("https", "www.comebackgolf.com", 0), sitio), // an iframe
+            (true, false, ("https", "www.comebackgolf.com", 0), sitio), // started by an iframe
+            (true, nil, ("https", "www.comebackgolf.com", 0), sitio),
+            (true, true, ("https", "evil.com", 0), sitio),
+            (true, true, ("capacitor", "localhost", 0), sitio),
+            (true, true, nil, sitio),
+            (true, true, ("https", "www.comebackgolf.com", 0), nil)
+        ]
+        for (indice, caso) in casos.enumerated() {
+            XCTAssertFalse(IdaAGoogle.laPideElSitio(
+                destinoPrincipal: caso.0, origenPrincipal: caso.1, origen: caso.2, sitio: caso.3), "\(indice)")
+        }
+    }
+}
+
+final class RutasDeGoogleTests: XCTestCase {
+
+    func testOnlyGooglesTwoAuthorizationPaths() {
+        let sitio = Sitio(URL(string: "https://www.comebackgolf.com"))!
+        let vuelta = "redirect_uri=https%3A%2F%2Fwww.comebackgolf.com%2Fauth%2Fgoogle%2Fcallback&state=s"
+        for ruta in ["/o/oauth2/v2/auth", "/o/oauth2/auth"] {
+            XCTAssertNotNil(IdaAGoogle.de(URL(string: "https://accounts.google.com\(ruta)?\(vuelta)")!, sitio: sitio), ruta)
+        }
+        for ruta in [
+            "/o/oauth2/", "/o/oauth2/v2/auth/", "/o/oauth2/token", "/o/oauth2/v2/../../signin",
+            "/o/oauth2/%2e%2e/signin", "/o/oauth2/v2/%61uth", "/o/oauth2/v3/auth", "/O/oauth2/auth"
+        ] {
+            XCTAssertNil(IdaAGoogle.de(URL(string: "https://accounts.google.com\(ruta)?\(vuelta)")!, sitio: sitio), ruta)
+        }
+    }
+}

@@ -9,14 +9,16 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 ### Added
 
 - **The iOS app.** Capacitor 8 with Swift Package Manager, bundle `com.comebackgolf.app`,
-  team `K3ZB78KK3A` with automatic signing, iOS 17.4 or later, portrait on the iPhone and
-  every orientation on the iPad, «Comeback» under the icon
+  team `K3ZB78KK3A` with automatic signing, iOS 17.4 or later, iPhone only in portrait,
+  «Comeback» under the icon
   and the brand icon and launch screen (light and dark). The Android hardening, in Swift:
   `CapacitorHttp`, `CapacitorCookies` and `WebView` replaced on the bridge by plugins that
   reject every call (and the first two off in the configuration); the bridge only listens
-  to the main frame of the site; app-bound domains (the site and its API), which also let
+  to the main frame of the site, and only reaches `BarrasDelSistema` and the `Console` log
+  by name (never a class name, from which Capacitor would build a core plugin over a
+  blocking one, nor a Cordova call); app-bound domains (the site and its API), which also let
   the service worker run; no backup of the app data; no App Transport Security exception;
-  `BarrasDelSistema.ponTema` for the status bar; location and camera explained in Spanish.
+  `BarrasDelSistema.ponTema` for the status bar; location and camera explained in English and Spanish.
   Google's sign-in opens in an authentication session that stops at the return the web page
   asked for and loads it in the WebView: no Universal Link, and no change in the web app or
   the API (`docs/ios-google-sign-in.md`). It needs the site's
