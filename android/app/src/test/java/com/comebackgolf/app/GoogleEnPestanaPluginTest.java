@@ -191,11 +191,10 @@ public class GoogleEnPestanaPluginTest {
         // nor one of the list
         estaInstalado("com.atacante.falso");
 
+        // And no default browser: nothing opens, never that app
         assertEquals(Boolean.TRUE, plugin.shouldOverrideLoad(Uri.parse(GOOGLE)));
-        // Not a Custom Tab, and not addressed to it: the default browser's way
-        Intent abierto = shadowOf(actividad).getNextStartedActivity();
-        assertFalse(abierto.hasExtra("android.support.customtabs.extra.SESSION"));
-        assertNull(abierto.getPackage());
+        assertNull(shadowOf(actividad).getNextStartedActivity());
+        assertFalse(seEsperaUnaVuelta());
     }
 
     @Test
@@ -247,16 +246,18 @@ public class GoogleEnPestanaPluginTest {
     }
 
     @Test
-    public void g4WithNoBrowserForCustomTabsTheDefaultBrowserOpensIt() {
+    public void g4WithNoBrowserForCustomTabsTheDefaultBrowserOpensItByName() {
         // No browser that shows Custom Tabs: the default browser, and only it; its
         // return is expected all the same
+        NavegadorPorDefecto.es("com.example.navegador");
+
         assertEquals(Boolean.TRUE, plugin.shouldOverrideLoad(Uri.parse(GOOGLE)));
 
         Intent abierto = shadowOf(actividad).getNextStartedActivity();
         assertEquals(Intent.ACTION_VIEW, abierto.getAction());
         assertEquals(GOOGLE, abierto.getDataString());
         assertTrue(abierto.hasCategory(Intent.CATEGORY_BROWSABLE));
-        assertTrue((abierto.getFlags() & Intent.FLAG_ACTIVITY_REQUIRE_DEFAULT) != 0);
+        assertEquals("com.example.navegador", abierto.getPackage());
         assertFalse(abierto.hasExtra("android.support.customtabs.extra.SESSION"));
         assertNull(shadowOf(actividad).getNextStartedActivity());
         assertTrue(seEsperaUnaVuelta());

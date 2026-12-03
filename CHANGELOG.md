@@ -21,8 +21,9 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
   the web app (`docs/android-apple-sign-in.md`). The Custom Tab, the check of the site and
   the note are now shared with Google's sign-in (`PestanaDelNavegador`, `VueltaAlSitio`,
   `NotaDeSalida`). One change for Google too: with no browser that shows Custom Tabs, its page
-  now opens in the default browser only (Android 11 and later), not wherever Capacitor's open
-  Intent lands; and, for both, if nothing opens the trip is forgotten and the page is told it is
+  now opens in the default browser, addressed to it by package (on every Android version;
+  with no default browser, nothing opens), not wherever Capacitor's open Intent lands; the
+  manifest declares the query that finds it (a page of any https site); and, for both, if nothing opens the trip is forgotten and the page is told it is
   back, so its button works again.
 - **Sign in with Apple on iOS, in the system sheet.** A plugin, `EntrarConApple`, with one
   method the web app calls (`entra({ nonce })`, the SHA-256 in lowercase hex of its nonce):

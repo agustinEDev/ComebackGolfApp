@@ -75,12 +75,18 @@
         </provider>
     </application>
 
-    <!-- To find the browser that shows Custom Tabs, so Google's and Apple's sign-in
-         are sent to it by name and not to whoever answers (PestanaDelNavegador). Since
-         Android 11 an app only sees the others it declares here -->
+    <!-- To find the browser that shows Custom Tabs, and else the default browser, so
+         Google's and Apple's sign-in are sent to it by name and not to whoever answers
+         (PestanaDelNavegador). Since Android 11 an app only sees the others it
+         declares here; a page of any https site is what only browsers answer -->
     <queries>
         <intent>
             <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
         </intent>
     </queries>
 

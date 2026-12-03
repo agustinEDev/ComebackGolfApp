@@ -143,7 +143,9 @@ public class AppleEnPestanaPluginTest {
     }
 
     @Test
-    public void p2WithNoBrowserForCustomTabsTheSystemBrowserOpensIt() {
+    public void p2WithNoBrowserForCustomTabsTheDefaultBrowserOpensItByName() {
+        // A default browser that shows no Custom Tabs
+        NavegadorPorDefecto.es("com.example.navegador");
         String antes = cargada();
 
         assertEquals(Boolean.TRUE, plugin.shouldOverrideLoad(Uri.parse(APPLE)));
@@ -152,12 +154,27 @@ public class AppleEnPestanaPluginTest {
         assertEquals(Intent.ACTION_VIEW, abierto.getAction());
         assertEquals(APPLE, abierto.getDataString());
         assertTrue(abierto.hasCategory(Intent.CATEGORY_BROWSABLE));
-        // Only the default browser, never a chooser where any app claiming the address shows
-        assertTrue((abierto.getFlags() & Intent.FLAG_ACTIVITY_REQUIRE_DEFAULT) != 0);
+        // Addressed to the default browser: no chooser, nobody else can answer
+        assertEquals("com.example.navegador", abierto.getPackage());
         assertFalse(abierto.hasExtra("android.support.customtabs.extra.SESSION"));
         assertEquals(antes, cargada());
         assertTrue(seEsperaUnaVuelta());
         assertNotEquals(PestanaDelNavegador.DE_QUE_VOLVIO, ultimoScript());
+    }
+
+    @Test
+    public void p2WithNoDefaultBrowserNothingOpensAndThePageIsTold() {
+        // No browser shows Custom Tabs, and none is the default: Android would show
+        // its chooser (the "android" resolver), which is never used
+        NavegadorPorDefecto.es("android", "com.android.internal.app.ResolverActivity");
+        String antes = cargada();
+
+        assertEquals(Boolean.TRUE, plugin.shouldOverrideLoad(Uri.parse(APPLE)));
+
+        assertNull(shadowOf(actividad).getNextStartedActivity());
+        assertEquals(antes, cargada());
+        assertFalse(seEsperaUnaVuelta());
+        assertEquals(PestanaDelNavegador.DE_QUE_VOLVIO, ultimoScript());
     }
 
     @Test

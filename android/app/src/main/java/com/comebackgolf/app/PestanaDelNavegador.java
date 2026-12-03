@@ -2,8 +2,9 @@ package com.comebackgolf.app;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.net.Uri;
-import android.os.Build;
 import androidx.browser.customtabs.CustomTabsClient;
 import androidx.browser.customtabs.CustomTabsIntent;
 import java.util.Arrays;
@@ -61,25 +62,50 @@ final class PestanaDelNavegador {
     }
 
     /**
-     * No browser shows Custom Tabs: the default browser, as a plain page. Only the
-     * default one (Android 11 and later): with none set, Android would show a chooser
-     * that lists any app claiming the provider's address, so nothing opens instead.
-     * Older Androids have no way to ask for that: a chooser, as Capacitor would show.
+     * No browser shows Custom Tabs: the default browser, as a plain page, addressed to
+     * it by name. With no default browser (Android would show its chooser, which lists
+     * any app that claims the provider's address), none at all, or one Android will not
+     * start, nothing opens. The same on every Android version.
      *
-     * @return true if something was opened
+     * @return true if the page was opened
      */
     static boolean enElNavegador(Activity actividad, Uri url) {
-        Intent navegador = new Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            navegador.addFlags(Intent.FLAG_ACTIVITY_REQUIRE_DEFAULT);
-        }
-        try {
-            actividad.startActivity(navegador);
-            return true;
-        } catch (RuntimeException noSeAbrio) {
-            // No default browser, none at all, or one the system will not let the app
-            // start: nothing opens, and the WebView stays
+        String navegador = navegadorPorDefecto(actividad);
+        if (navegador == null) {
             return false;
         }
+        Intent pagina = new Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(navegador);
+        try {
+            actividad.startActivity(pagina);
+            return true;
+        } catch (RuntimeException noSeAbrio) {
+            // One the system will not let the app start, or that went away: nothing
+            // opens, and the WebView stays
+            return false;
+        }
+    }
+
+    /**
+     * The package of the default browser: what answers a page of any site by default.
+     * Only browsers answer every https page; with none set as the default, Android
+     * answers with its own chooser (package `android`), which is not one.
+     *
+     * @return null if there is no default browser
+     */
+    private static String navegadorPorDefecto(Activity actividad) {
+        ResolveInfo porDefecto = actividad
+            .getPackageManager()
+            .resolveActivity(cualquierWeb(), PackageManager.MATCH_DEFAULT_ONLY);
+        if (porDefecto == null || porDefecto.activityInfo == null) {
+            return null;
+        }
+        String paquete = porDefecto.activityInfo.packageName;
+        boolean esUnNavegador = paquete != null && !"android".equals(paquete) && !paquete.equals(actividad.getPackageName());
+        return esUnNavegador ? paquete : null;
+    }
+
+    /** A page of any site, the question that finds the default browser */
+    static Intent cualquierWeb() {
+        return new Intent(Intent.ACTION_VIEW, Uri.parse("https://")).addCategory(Intent.CATEGORY_BROWSABLE);
     }
 }

@@ -21,10 +21,13 @@ The same path as Google's, with no change in the web app:
    can call nothing on it) takes the navigation in `shouldOverrideLoad`, notes the trip
    with its `state` (`SalidaAApple`, ten minutes, its own note apart from Google's) and
    opens it in a Custom Tab of a browser named by package (`PestanaDelNavegador`,
-   shared with Google). With no browser that shows Custom Tabs, it opens the default
-   browser itself, as Google's now does too: on Android 11 and later only the default
-   one (`FLAG_ACTIVITY_REQUIRE_DEFAULT`), so no chooser can offer another app that
-   claims Apple's address. If nothing opens (no default browser set, or none at all),
+   shared with Google). With no browser that shows Custom Tabs, it opens the **default
+   browser**, as Google's now does too: the one Android answers for a page of any
+   https site (the manifest declares that query), addressed to it by package, on every
+   Android version. Never Android's chooser (with no default browser set, Android
+   answers with it, package `android`), which could offer another app that claims
+   Apple's address. If nothing opens (no default browser set, none at all, or one
+   Android will not start),
    the note of the trip is forgotten and the page is told it is back (the `focus` event,
    as on iOS), so its button works again; it is never handed to Capacitor.
 2. **Kept out of the WebView.** Every navigation to Apple's sign-in that Android
@@ -88,9 +91,8 @@ App Link, through the same checks.
   `curl -sI https://www.comebackgolf.com/ | grep -i content-security-policy`): no
   frame of another origin can load, and the web app embeds no third-party frame (no
   `<iframe>` in its sources). If the site ever embeds one, this limit comes back.
-- **Android 10 and older**: with no browser that shows Custom Tabs, the system may
-  show a chooser instead of the default browser (`FLAG_ACTIVITY_REQUIRE_DEFAULT` came
-  with Android 11).
+- **No default browser and no Custom Tabs**: nothing opens (the button works again).
+  The person has to set a default browser, or install one that shows Custom Tabs.
 
 ## What the owner tests on a physical Android phone
 
@@ -105,8 +107,16 @@ with a web and an API that have Apple enabled, then:
 - **«Hide my email»**;
 - whether the App Link opens the app **directly** after Apple's «Continue», or the
   tab shows «Back to the app» first (both must end signed in);
-- **kill the app** while on Apple's page (Developer options › «Don't keep
+- **activity recreated** while on Apple's page (Developer options › «Don't keep
   activities»): the return must still sign in;
+- **process death** while on Apple's page: with the tab open, run
+  `adb shell am kill com.comebackgolf.app` (it only kills a process in the
+  background), check that it is gone (`adb shell pidof com.comebackgolf.app` prints
+  nothing), then finish on Apple's page: the app starts again with the return and must
+  sign in;
+- with **no default browser** and no browser that shows Custom Tabs (Chrome disabled,
+  Settings › Apps › Default apps › Browser app › none, if the phone allows it): the
+  button does nothing and works again;
 - with **Firefox or Samsung Internet** as default browser, and with Chrome disabled;
 - `adb shell pm get-app-links com.comebackgolf.app`: `www.comebackgolf.com` verified;
 - Google's sign-in still works as before.

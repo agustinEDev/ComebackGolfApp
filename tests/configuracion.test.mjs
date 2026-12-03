@@ -376,13 +376,18 @@ test('Google is sent to a browser by name, and a return is only taken while one 
     /pestana\.intent\.setPackage\(navegador\);/,
   );
   assert.match(plugin, /PestanaDelNavegador\.abre\(getActivity\(\), url\)/);
-  // With no Custom Tabs, only the default browser (Android 11+), never a chooser
+  // With no Custom Tabs, only the default browser, by name, never a chooser
   const pestana = lee(`${PAQUETE}/PestanaDelNavegador.java`);
   assert.match(
     pestana,
-    /if \(Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.R\) \{\s*navegador\.addFlags\(Intent\.FLAG_ACTIVITY_REQUIRE_DEFAULT\);/,
+    /resolveActivity\(cualquierWeb\(\), PackageManager\.MATCH_DEFAULT_ONLY\)/,
   );
-  assert.match(pestana, /addCategory\(Intent\.CATEGORY_BROWSABLE\)/);
+  assert.match(pestana, /!"android"\.equals\(paquete\)/);
+  assert.match(
+    pestana,
+    /new Intent\(Intent\.ACTION_VIEW, url\)\.addCategory\(Intent\.CATEGORY_BROWSABLE\)\.setPackage\(navegador\)/,
+  );
+  assert.match(pestana, /if \(navegador == null\) \{\s*return false;\s*\}/);
   for (const clase of ['GoogleEnPestanaPlugin', 'AppleEnPestanaPlugin']) {
     assert.match(
       lee(`${PAQUETE}/${clase}.java`),
@@ -454,17 +459,29 @@ test("Apple's sign-in opens in a Custom Tab and never in the WebView", () => {
   assert.ok(registro > -1 && registro < actividad.indexOf('super.onCreate'));
 });
 
-test('the app only looks for the browsers that show Custom Tabs', () => {
+test('the app only looks for browsers: those with Custom Tabs, and the default one', () => {
   const consultas = [...manifiesto.matchAll(/<queries>([\s\S]*?)<\/queries>/g)];
   assert.equal(consultas.length, 1);
-  const acciones = [
-    ...consultas[0][1].matchAll(/<action android:name="([^"]+)"/g),
-  ].map((m) => m[1]);
-  assert.deepEqual(acciones, [
-    'android.support.customtabs.action.CustomTabsService',
+  const intenciones = [
+    ...consultas[0][1].matchAll(/<intent>([\s\S]*?)<\/intent>/g),
+  ].map((m) =>
+    [...m[1].matchAll(/<(\w+) ([^>]*?)\s*\/>/g)]
+      .map((e) => `${e[1]} ${e[2].replace(/\s+/g, ' ')}`)
+      .sort(),
+  );
+  assert.deepEqual(intenciones, [
+    [
+      'action android:name="android.support.customtabs.action.CustomTabsService"',
+    ],
+    // A page of any https site: what only browsers answer (PestanaDelNavegador)
+    [
+      'action android:name="android.intent.action.VIEW"',
+      'category android:name="android.intent.category.BROWSABLE"',
+      'data android:scheme="https"',
+    ],
   ]);
-  // Nothing wider: no <package>, no VIEW of every site, no QUERY_ALL_PACKAGES
-  assert.doesNotMatch(consultas[0][1], /<package|<data|<provider/);
+  // Nothing wider: no <package>, no <provider>, no QUERY_ALL_PACKAGES
+  assert.doesNotMatch(consultas[0][1], /<package|<provider/);
   assert.doesNotMatch(manifiesto, /QUERY_ALL_PACKAGES/);
 });
 
