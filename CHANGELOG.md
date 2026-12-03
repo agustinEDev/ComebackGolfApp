@@ -8,6 +8,14 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 
 ### Added
 
+- **Sign in with Apple on iOS, in the system sheet.** A plugin, `EntrarConApple`, with one
+  method the web app calls (`entra({ nonce })`, the SHA-256 in lowercase hex of its nonce):
+  it asks Apple for the name and the email with that nonce and resolves with the
+  authorization code, the identity token and the name when Apple gives it. It rejects with
+  `cancelado` (sheet closed), `ocupado`, `nonce_invalido` or `fallo`, and logs nothing of
+  the person. It is the third plugin the bridge lets through by name. The WebView never
+  loads `appleid.apple.com`. The app carries the Sign In with Apple entitlement
+  (`docs/ios-apple-sign-in.md`).
 - **The iOS app.** Capacitor 8 with Swift Package Manager, bundle `com.comebackgolf.app`,
   team `K3ZB78KK3A` with automatic signing, iOS 17.4 or later, iPhone only in portrait,
   «Comeback» under the icon

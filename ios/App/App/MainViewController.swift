@@ -24,6 +24,8 @@ class MainViewController: CAPBridgeViewController {
         bridge.registerPluginInstance(BlockedWebViewPlugin())
         // Not a replacement: how Google's sign-in page opens (see the class)
         bridge.registerPluginInstance(GoogleEnPestanaPlugin())
+        // Apple's sign-in sheet, and appleid.apple.com kept out of the WebView (see the class)
+        bridge.registerPluginInstance(EntrarConApplePlugin())
         bridge.registerPluginInstance(BarrasDelSistemaPlugin())
 
         soloElSitioLlegaAlPuente(bridge)

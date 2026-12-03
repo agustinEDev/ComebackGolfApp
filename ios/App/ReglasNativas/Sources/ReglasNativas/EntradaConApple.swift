@@ -1,0 +1,108 @@
+import Foundation
+
+/**
+ What the native «Sign in with Apple» sheet takes from the web app and gives back
+ (web ADR-016, API ADR-060; docs/ios-apple-sign-in.md).
+
+ The web app calls `EntrarConApple.entra({ nonce })` with the SHA-256, in lowercase
+ hexadecimal, of a nonce it keeps; the sheet puts that hash in the request as it is,
+ and Apple signs it into the `id_token`. The API checks it against the raw nonce,
+ which never leaves the web app.
+
+ Plain Foundation, so `swift test` runs it on the Mac: the plugin only wires it to
+ AuthenticationServices.
+ */
+public enum EntradaConApple {
+
+    /// Apple's sign-in host: the WebView never loads it (the sheet is native)
+    public static let apple = "appleid.apple.com"
+
+    /// `ASAuthorizationError.errorDomain` and `ASAuthorizationError.Code.canceled`, as
+    /// written (the tests check them against the SDK)
+    public static let dominioDelError = "com.apple.AuthenticationServices.AuthorizationError"
+    public static let cancelado = 1001
+
+    /// How a call fails, as the web app reads `error.code` (web `esCancelacionDeApple`
+    /// takes `cancelado` as the person closing the sheet, not a failure)
+    public enum Fallo: String {
+        /// The person closed the sheet
+        case cancelado
+        /// Another sign-in is still open
+        case ocupado
+        /// The nonce is not a SHA-256 in lowercase hexadecimal: no sheet is shown
+        case nonceInvalido = "nonce_invalido"
+        /// Anything else: Apple failed, or gave no code or token
+        case fallo
+    }
+
+    /// The SHA-256 of the web app's nonce: 64 lowercase hexadecimal characters, nothing else
+    public static func esUnNonceValido(_ nonce: String?) -> Bool {
+        guard let nonce else { return false }
+        let utf8 = Array(nonce.utf8)
+        return utf8.count == 64 && utf8.allSatisfy { (0x30...0x39).contains($0) || (0x61...0x66).contains($0) }
+    }
+
+    /**
+     - Parameters:
+       - dominio: the `NSError` domain of the failure
+       - codigo: its code
+     - Returns: `cancelado` only for the sheet closed by the person; `fallo` for the rest
+     */
+    public static func falloDe(dominio: String, codigo: Int) -> Fallo {
+        return dominio == dominioDelError && codigo == cancelado ? .cancelado : .fallo
+    }
+
+    /**
+     What the promise resolves with: the authorization code and the identity token as
+     text, and the name only when Apple gives it (the first time, and only what the
+     person did not delete).
+
+     - Returns: nil (a `fallo`) without a code or a token in UTF-8
+     */
+    public static func respuesta(
+        codigo: Data?,
+        token: Data?,
+        nombre: PersonNameComponents?
+    ) -> [String: String]? {
+        guard
+            let codigo = codigo.flatMap({ String(data: $0, encoding: .utf8) }),
+            !codigo.isEmpty,
+            let token = token.flatMap({ String(data: $0, encoding: .utf8) }),
+            !token.isEmpty
+        else {
+            return nil
+        }
+        var respuesta = ["authorizationCode": codigo, "identityToken": token]
+        if let nombrePropio = limpio(nombre?.givenName) {
+            respuesta["givenName"] = nombrePropio
+        }
+        if let apellido = limpio(nombre?.familyName) {
+            respuesta["familyName"] = apellido
+        }
+        return respuesta
+    }
+
+    /**
+     Whether the WebView is about to load Apple's sign-in, in any frame: it is cancelled.
+     The web app never goes there inside the iOS app (it uses the sheet); this keeps
+     Capacitor from sending it to Safari, where the return would land outside the app.
+     */
+    public static func esDeApple(_ url: URL?) -> Bool {
+        guard
+            let url,
+            var host = URLComponents(url: url, resolvingAgainstBaseURL: false)?.host?.lowercased()
+        else {
+            return false
+        }
+        while host.hasSuffix(".") {
+            host.removeLast()
+        }
+        return host == apple || host.hasSuffix(".\(apple)")
+    }
+
+    /// A name with no spaces around it; nil when there is none
+    private static func limpio(_ texto: String?) -> String? {
+        let recortado = texto?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return recortado.isEmpty ? nil : recortado
+    }
+}

@@ -1,3 +1,4 @@
+import AuthenticationServices
 import XCTest
 @testable import ReglasNativas
 
@@ -205,6 +206,8 @@ final class PuertaDelPuenteTests: XCTestCase {
     func testOnlyThePluginsTheWebAppUsesAreReached() {
         XCTAssertTrue(PuertaDelPuente.deja(tipo: "message", plugin: "BarrasDelSistema"))
         XCTAssertTrue(PuertaDelPuente.deja(tipo: "message", plugin: "Console"))
+        XCTAssertTrue(PuertaDelPuente.deja(tipo: "message", plugin: "EntrarConApple"))
+        XCTAssertEqual(PuertaDelPuente.permitidos, ["BarrasDelSistema", "Console", "EntrarConApple"])
     }
 
     func testNoPluginIsReachedByItsClassNameOrAnyOtherName() {
@@ -213,7 +216,8 @@ final class PuertaDelPuenteTests: XCTestCase {
             "CAPHttpPlugin", "CAPCookiesPlugin", "CAPWebViewPlugin", "CAPSystemBarsPlugin",
             "CAPConsolePlugin", "BlockedHttpPlugin", "BarrasDelSistemaPlugin", "GoogleEnPestanaPlugin",
             "CapacitorHttp", "CapacitorCookies", "WebView", "SystemBars", "GoogleEnPestana",
-            "App", "", "barrasdelsistema", "BarrasDelSistema ", "Console\u{0}"
+            "App", "", "barrasdelsistema", "BarrasDelSistema ", "Console\u{0}",
+            "EntrarConApplePlugin", "entrarconapple", "EntrarConApple "
         ] {
             XCTAssertFalse(PuertaDelPuente.deja(tipo: "message", plugin: plugin), plugin)
         }
@@ -318,5 +322,130 @@ final class CarpetasSinCopiaTests: XCTestCase {
             "/app/Documents", "/app/Library/Application Support", "/app/Library/Cookies",
             "/app/Library/Preferences", "/app/Library/WebKit"
         ])
+    }
+}
+
+final class EntradaConAppleTests: XCTestCase {
+
+    private let sha = String(repeating: "0123456789abcdef", count: 4)
+
+    func testTakesTheSha256OfTheNonceInLowercaseHex() {
+        XCTAssertTrue(EntradaConApple.esUnNonceValido(sha))
+        XCTAssertTrue(EntradaConApple.esUnNonceValido(String(repeating: "f", count: 64)))
+    }
+
+    func testRefusesAnyOtherNonce() {
+        let sinUltimo = String(sha.dropLast())
+        let sinPrimero = String(sha.dropFirst())
+        let sinDos = String(sha.dropLast(2))
+        let casos: [String] = [
+            "", sinUltimo, sha + "0", sha.uppercased(),
+            sinUltimo + "g", sinUltimo + " ", " " + sinPrimero,
+            sinUltimo + "\u{0}", sinUltimo + "\n",
+            sinUltimo + "٣", // an Arabic-Indic digit
+            sinDos + "é", // 64 bytes, 63 characters
+            "Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4" // base64url, 64 chars
+        ]
+        for nonce in casos {
+            XCTAssertFalse(EntradaConApple.esUnNonceValido(nonce), nonce)
+        }
+        XCTAssertFalse(EntradaConApple.esUnNonceValido(nil))
+    }
+
+    func testTheErrorDomainAndTheCancelCodeAreTheSdkOnes() {
+        XCTAssertEqual(EntradaConApple.dominioDelError, ASAuthorizationError.errorDomain)
+        XCTAssertEqual(EntradaConApple.cancelado, ASAuthorizationError.Code.canceled.rawValue)
+    }
+
+    func testOnlyClosingTheSheetIsACancel() {
+        XCTAssertEqual(
+            EntradaConApple.falloDe(dominio: ASAuthorizationError.errorDomain, codigo: ASAuthorizationError.Code.canceled.rawValue),
+            .cancelado)
+        // The code the web app reads first
+        XCTAssertEqual(EntradaConApple.Fallo.cancelado.rawValue, "cancelado")
+        for (dominio, codigo) in [
+            (ASAuthorizationError.errorDomain, ASAuthorizationError.Code.unknown.rawValue),
+            (ASAuthorizationError.errorDomain, ASAuthorizationError.Code.failed.rawValue),
+            (ASAuthorizationError.errorDomain, ASAuthorizationError.Code.invalidResponse.rawValue),
+            (ASAuthorizationError.errorDomain, ASAuthorizationError.Code.notHandled.rawValue),
+            (NSURLErrorDomain, 1001),
+            ("", 1001)
+        ] {
+            XCTAssertEqual(EntradaConApple.falloDe(dominio: dominio, codigo: codigo), .fallo, "\(dominio) \(codigo)")
+        }
+    }
+
+    func testTheCodesTheWebAppReads() {
+        XCTAssertEqual(EntradaConApple.Fallo.ocupado.rawValue, "ocupado")
+        XCTAssertEqual(EntradaConApple.Fallo.nonceInvalido.rawValue, "nonce_invalido")
+        XCTAssertEqual(EntradaConApple.Fallo.fallo.rawValue, "fallo")
+    }
+
+    private func nombre(_ propio: String?, _ apellido: String?) -> PersonNameComponents {
+        var nombre = PersonNameComponents()
+        nombre.givenName = propio
+        nombre.familyName = apellido
+        return nombre
+    }
+
+    func testResolvesWithTheCodeTheTokenAndTheName() {
+        let respuesta = EntradaConApple.respuesta(
+            codigo: Data("c0de".utf8), token: Data("ey.token".utf8), nombre: nombre(" Ana ", "García\n"))
+        XCTAssertEqual(respuesta, [
+            "authorizationCode": "c0de", "identityToken": "ey.token",
+            "givenName": "Ana", "familyName": "García"
+        ])
+    }
+
+    func testLeavesOutTheNamesAppleDoesNotGive() {
+        let token = Data("ey.token".utf8)
+        let codigo = Data("c0de".utf8)
+        let solo = ["authorizationCode": "c0de", "identityToken": "ey.token"]
+        XCTAssertEqual(EntradaConApple.respuesta(codigo: codigo, token: token, nombre: nil), solo)
+        XCTAssertEqual(EntradaConApple.respuesta(codigo: codigo, token: token, nombre: nombre(nil, nil)), solo)
+        XCTAssertEqual(EntradaConApple.respuesta(codigo: codigo, token: token, nombre: nombre("  ", "")), solo)
+        XCTAssertEqual(
+            EntradaConApple.respuesta(codigo: codigo, token: token, nombre: nombre(nil, "Pérez")),
+            solo.merging(["familyName": "Pérez"]) { $1 })
+        XCTAssertEqual(
+            EntradaConApple.respuesta(codigo: codigo, token: token, nombre: nombre("Ana", nil)),
+            solo.merging(["givenName": "Ana"]) { $1 })
+    }
+
+    func testNoCodeOrNoTokenIsAFailure() {
+        let bien = Data("x".utf8)
+        let malo = Data([0xFF, 0xFE])
+        for (codigo, token) in [(nil, bien), (bien, nil), (Data(), bien), (bien, Data()), (malo, bien), (bien, malo)] {
+            XCTAssertNil(EntradaConApple.respuesta(codigo: codigo, token: token, nombre: nil))
+        }
+    }
+
+    func testAppleSignInPageNeverLoadsInTheWebView() {
+        for texto in [
+            "https://appleid.apple.com/auth/authorize?client_id=x",
+            "https://APPLEID.apple.com/auth/authorize",
+            "https://appleid.apple.com./auth/authorize",
+            "http://appleid.apple.com/",
+            "https://appleid.apple.com:443/auth/authorize",
+            "https://user@appleid.apple.com/",
+            "https://www.appleid.apple.com/"
+        ] {
+            XCTAssertTrue(EntradaConApple.esDeApple(URL(string: texto)), texto)
+        }
+    }
+
+    func testEverythingElseIsLeftToTheOtherRules() {
+        for texto in [
+            "https://www.comebackgolf.com/auth/apple/callback",
+            "https://api.comebackgolf.com/api/v1/auth/apple/callback",
+            "https://accounts.google.com/o/oauth2/v2/auth",
+            "https://apple.com/", "https://www.apple.com/", "https://idmsa.apple.com/",
+            "https://appleid.apple.com.evil.com/", "https://evilappleid.apple.com/",
+            "https://www.comebackgolf.com/?r=https://appleid.apple.com/",
+            "capacitor://localhost/error.html", "about:blank"
+        ] {
+            XCTAssertFalse(EntradaConApple.esDeApple(URL(string: texto)), texto)
+        }
+        XCTAssertFalse(EntradaConApple.esDeApple(nil))
     }
 }

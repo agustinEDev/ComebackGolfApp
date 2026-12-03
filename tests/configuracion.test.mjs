@@ -625,6 +625,76 @@ test('iOS: the app claims no address of the site, and only shares its sign-in cr
   assert.doesNotMatch(plist, /CFBundleURLTypes|CFBundleURLSchemes/);
 });
 
+test('iOS: the app may sign in with Apple, and has no other capability', () => {
+  const derechos = lee(`${IOS}/App.entitlements`);
+  assert.deepEqual(listaDe(derechos, 'com.apple.developer.applesignin'), [
+    'Default',
+  ]);
+  assert.deepEqual(
+    [...derechos.matchAll(/<key>([^<]+)<\/key>/g)].map((m) => m[1]).sort(),
+    [
+      'com.apple.developer.applesignin',
+      'com.apple.developer.associated-domains',
+    ],
+  );
+});
+
+test('iOS: the Apple sheet takes the web contract, and nothing of the person is logged', () => {
+  const plugin = lee(`${IOS}/EntrarConApplePlugin.swift`);
+  // The name and the one method the web app calls (web `appleSignIn.js`)
+  assert.deepEqual(pluginSwift(plugin), {
+    nombre: 'EntrarConApple',
+    metodos: ['entra'],
+  });
+  assert.match(plugin, /@objc func entra\(_ call: CAPPluginCall\)/);
+  assert.match(plugin, /call\.getString\("nonce"\)/);
+  // The nonce is checked before any sheet, one sheet at a time
+  assert.match(
+    plugin,
+    /guard enCurso == nil else \{\s*rechaza\(call, \.ocupado\)\s*return\s*\}\s*guard EntradaConApple\.esUnNonceValido\(nonce\), let nonce else \{\s*rechaza\(call, \.nonceInvalido\)\s*return\s*\}/,
+  );
+  assert.ok(
+    plugin.indexOf('esUnNonceValido') < plugin.indexOf('performRequests()'),
+  );
+  // Name and email, with the hash as the request's nonce
+  assert.match(plugin, /requestedScopes = \[\.fullName, \.email\]/);
+  assert.match(plugin, /peticion\.nonce = nonce/);
+  assert.match(
+    plugin,
+    /EntradaConApple\.respuesta\(\s*codigo: credencial\.authorizationCode,\s*token: credencial\.identityToken,\s*nombre: credencial\.fullName\s*\)/,
+  );
+  assert.match(
+    plugin,
+    /EntradaConApple\.falloDe\(dominio: nsError\.domain, codigo: nsError\.code\)/,
+  );
+  // The code the web app checks first for a closed sheet
+  const reglas = lee(`${REGLAS}/EntradaConApple.swift`);
+  assert.match(reglas, /case cancelado\n/);
+  // Its rejections carry a fixed message and the code, never Apple's error
+  for (const rechazo of plugin.matchAll(/call\.reject\(([^\n]*)\)/g)) {
+    assert.equal(
+      rechazo[1],
+      'mensajes[fallo] ?? "Sign in with Apple failed", fallo.rawValue',
+    );
+  }
+  assert.doesNotMatch(
+    plugin,
+    /print\(|NSLog|os_log|Logger\(|CAPLog|localizedDescription/,
+  );
+  // The sheet hangs from the app's own window
+  assert.match(plugin, /bridge\?\.webView\?\.window/);
+  assert.match(plugin, /presentationContextProvider = self/);
+  // appleid.apple.com never loads in the WebView, nor goes to Safari
+  assert.match(
+    plugin,
+    /return EntradaConApple\.esDeApple\(navigationAction\.request\.url\) \? true : nil/,
+  );
+  assert.match(reglas, /static let apple = "appleid\.apple\.com"/);
+  assert.doesNotMatch(plugin, /UIApplication\.shared\.open/);
+  // In the Sources build phase, not only declared
+  assert.match(proyecto, /\/\* EntrarConApplePlugin\.swift in Sources \*\/,/);
+});
+
 test('iOS: no native HTTP or cookies patching the web app', () => {
   assert.equal(config.plugins.CapacitorHttp.enabled, false);
   assert.equal(config.plugins.CapacitorCookies.enabled, false);
@@ -672,6 +742,7 @@ test('iOS: our plugins are registered on the bridge before the first page loads'
     'BlockedCookiesPlugin',
     'BlockedWebViewPlugin',
     'GoogleEnPestanaPlugin',
+    'EntrarConApplePlugin',
     'BarrasDelSistemaPlugin',
   ]) {
     assert.match(
@@ -756,12 +827,16 @@ test('iOS: the bridge only reaches the plugins the web app uses, by name', () =>
     );
   }
   const puerta = lee(`${REGLAS}/PuertaDelPuente.swift`);
-  // Our system bars, and Capacitor's console log (its own bridge script calls it).
-  // Not the core plugins (HTTP, cookies, WebView, SystemBars), not class names, not
-  // Cordova
+  // Our system bars and Apple's sign-in sheet, and Capacitor's console log (its own
+  // bridge script calls it). Not the core plugins (HTTP, cookies, WebView, SystemBars),
+  // not class names, not Cordova
   assert.match(
     puerta,
-    /static let permitidos: Set<String> = \["BarrasDelSistema", "Console"\]/,
+    /static let permitidos: Set<String> = \["BarrasDelSistema", "Console", "EntrarConApple"\]/,
+  );
+  assert.equal(
+    pluginSwift(lee(`${IOS}/EntrarConApplePlugin.swift`)).nombre,
+    'EntrarConApple',
   );
   assert.equal(
     pluginSwift(lee(`${IOS}/BarrasDelSistemaPlugin.swift`)).nombre,
