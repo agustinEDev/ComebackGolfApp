@@ -662,26 +662,37 @@ test('iOS: the Apple sheet takes the web contract, and nothing of the person is 
   assert.ok(
     plugin.indexOf('esUnNonceValido') < plugin.indexOf('performRequests()'),
   );
-  // One sheet at a time: a new call replaces the open one, whose call fails
+  // One sheet at a time: a new call replaces the open one, whose call fails. A shown
+  // sheet is cancelled, and the new one is only shown once nothing is closing
   assert.match(
     plugin,
-    /if let sustituida = turno\.empieza\(nuevo, Pendiente\(call: call, ancla: ancla\)\) \{\s*sustituida\.hoja\.cancel\(\)\s*EntrarConApplePlugin\.rechaza\(sustituida\.llamada\.call, \.fallo\)\s*\}\s*nuevo\.performRequests\(\)/,
+    /let comienzo = turno\.empieza\(nuevo, Pendiente\(call: call, ancla: ancla\)\)\s*if let sustituida = comienzo\.sustituida \{\s*if sustituida\.mostrada \{\s*cierra\(sustituida\.hoja\)\s*\}\s*EntrarConApplePlugin\.rechaza\(sustituida\.llamada\.call, \.fallo\)\s*\}\s*if comienzo\.arrancaYa \{\s*nuevo\.performRequests\(\)\s*\}/,
   );
-  // Every answer goes through the turn: only the open sheet's, once
-  assert.equal((plugin.match(/turno\.termina\(/g) ?? []).length, 3);
-  // A sheet left open across the background is closed if it never answers
+  // The waiting sheet is shown when the cancelled one answers, or after a short wait
   assert.match(
     plugin,
-    /UIApplication\.didEnterBackgroundNotification[^\n]*\{ \[weak self\] _ in\s*self\?\.turno\.alFondo\(\)\s*\}/,
+    /vieja\.cancel\(\)\s*DispatchQueue\.main\.asyncAfter\(deadline: \.now\(\) \+ EntradaConApple\.esperaAlSustituir\) \{ \[weak self\] in\s*self\?\.turno\.cerro\(vieja\)\?\.performRequests\(\)\s*\}/,
   );
   assert.match(
     plugin,
-    /UIApplication\.willEnterForegroundNotification[^\n]*\{ \[weak self\] _ in\s*self\?\.alVolver\(\)\s*\}/,
+    /if let pendiente = turno\.termina\(controller\) \{\s*con\(pendiente\.call\)\s*\} else \{\s*turno\.cerro\(controller\)\?\.performRequests\(\)\s*\}/,
   );
-  assert.match(plugin, /guard let hoja = turno\.alVolver\(\) else/);
-  assert.match(
+  // Every answer goes through the turn, on the main thread
+  assert.equal((plugin.match(/turno\.termina\(/g) ?? []).length, 1);
+  assert.equal((plugin.match(/turno\.cerro\(/g) ?? []).length, 2);
+  assert.equal((plugin.match(/performRequests\(\)/g) ?? []).length, 3);
+  assert.equal(
+    (
+      plugin.match(
+        /DispatchQueue\.main\.async \{ \[weak self\] in\s*self\?\.responde\(controller\)/g,
+      ) ?? []
+    ).length,
+    2,
+  );
+  // A sheet the person is still using is never closed behind their back
+  assert.doesNotMatch(
     plugin,
-    /asyncAfter\(deadline: \.now\(\) \+ EntradaConApple\.esperaAlVolver\)/,
+    /NotificationCenter|EnterBackground|EnterForeground|BecomeActive|esperaAlVolver/,
   );
   // Name and email, with the hash as the request's nonce
   assert.match(plugin, /requestedScopes = \[\.fullName, \.email\]/);
@@ -718,11 +729,12 @@ test('iOS: the Apple sheet takes the web contract, and nothing of the person is 
   );
   // The sheet hangs from the app's own window
   assert.match(plugin, /presentationContextProvider = ancla/);
-  // appleid.apple.com never loads in the WebView, nor goes to Safari, and the page
-  // that went there is told it is back
+  // Apple's sign-in never loads in the WebView, nor goes to Safari, and the page that
+  // went there is told it is back. Only its authorization paths
+  assert.match(reglas, /static let autorizacion = "\/auth"/);
   assert.match(
     plugin,
-    /guard EntradaConApple\.esDeApple\(navigationAction\.request\.url\) else \{\s*return nil\s*\}(?:\s*\/\/[^\n]*)*\s*DispatchQueue\.main\.async \{ \[weak self\] in\s*self\?\.avisaALaPaginaDeQueVolvio\(\)\s*\}\s*return true/,
+    /guard EntradaConApple\.esLaAutorizacionDeApple\(navigationAction\.request\.url\) else \{\s*return nil\s*\}(?:\s*\/\/[^\n]*)*\s*DispatchQueue\.main\.async \{ \[weak self\] in\s*self\?\.avisaALaPaginaDeQueVolvio\(\)\s*\}\s*return true/,
   );
   assert.match(reglas, /static let apple = "appleid\.apple\.com"/);
   assert.doesNotMatch(plugin, /UIApplication\.shared\.open/);
@@ -745,13 +757,13 @@ test('iOS: the plugins find the app window and tell the page the same way', () =
   }
 });
 
-test('iOS: a new window to appleid.apple.com is refused, not sent to Safari', () => {
+test("iOS: a new window to Apple's sign-in is refused, not sent to Safari, and the page told", () => {
   // `window.open` reaches the UI delegate, not the navigation policy: Capacitor's
   // would open the address in Safari
   const proxy = lee(`${IOS}/SinPreguntasDeCapacitor.swift`);
   assert.match(
     proxy,
-    /createWebViewWith configuration: WKWebViewConfiguration,[\s\S]*?if EntradaConApple\.esDeApple\(navigationAction\.request\.url\) \{\s*return nil\s*\}\s*return destino\?\.webView\?\(/,
+    /createWebViewWith configuration: WKWebViewConfiguration,[\s\S]*?if EntradaConApple\.esLaAutorizacionDeApple\(navigationAction\.request\.url\) \{(?:\s*\/\/[^\n]*)*\s*DispatchQueue\.main\.async \{ \[weak webView\] in\s*webView\?\.evaluateJavaScript\("window\.dispatchEvent\(new Event\('focus'\)\)"\)\s*\}\s*return nil\s*\}\s*return destino\?\.webView\?\(/,
   );
 });
 

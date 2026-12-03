@@ -419,33 +419,40 @@ final class EntradaConAppleTests: XCTestCase {
         }
     }
 
-    func testAppleSignInPageNeverLoadsInTheWebView() {
+    func testAppleSignInAuthorizationNeverLoadsInTheWebView() {
         for texto in [
             "https://appleid.apple.com/auth/authorize?client_id=x",
             "https://APPLEID.apple.com/auth/authorize",
             "https://appleid.apple.com./auth/authorize",
-            "http://appleid.apple.com/",
+            "http://appleid.apple.com/auth/authorize",
             "https://appleid.apple.com:443/auth/authorize",
-            "https://user@appleid.apple.com/",
-            "https://www.appleid.apple.com/"
+            "https://user@appleid.apple.com/auth/authorize",
+            "https://appleid.apple.com/auth/",
+            "https://appleid.apple.com/auth",
+            "https://appleid.apple.com/auth/authorize/continue",
+            "https://appleid.apple.com/account/../auth/authorize"
         ] {
-            XCTAssertTrue(EntradaConApple.esDeApple(URL(string: texto)), texto)
+            XCTAssertTrue(EntradaConApple.esLaAutorizacionDeApple(URL(string: texto)), texto)
         }
     }
 
     func testEverythingElseIsLeftToTheOtherRules() {
         for texto in [
+            // Other pages of Apple's account site: Capacitor's default (Safari)
+            "https://appleid.apple.com/", "https://appleid.apple.com/account/manage",
+            "https://appleid.apple.com/authorize", "https://appleid.apple.com/authx/authorize",
+            "https://appleid.apple.com/?r=/auth/authorize",
             "https://www.comebackgolf.com/auth/apple/callback",
             "https://api.comebackgolf.com/api/v1/auth/apple/callback",
             "https://accounts.google.com/o/oauth2/v2/auth",
-            "https://apple.com/", "https://www.apple.com/", "https://idmsa.apple.com/",
-            "https://appleid.apple.com.evil.com/", "https://evilappleid.apple.com/",
-            "https://www.comebackgolf.com/?r=https://appleid.apple.com/",
+            "https://apple.com/auth/authorize", "https://idmsa.apple.com/auth/authorize",
+            "https://appleid.apple.com.evil.com/auth/authorize", "https://evilappleid.apple.com/auth/authorize",
+            "https://www.comebackgolf.com/?r=https://appleid.apple.com/auth/authorize",
             "capacitor://localhost/error.html", "about:blank"
         ] {
-            XCTAssertFalse(EntradaConApple.esDeApple(URL(string: texto)), texto)
+            XCTAssertFalse(EntradaConApple.esLaAutorizacionDeApple(URL(string: texto)), texto)
         }
-        XCTAssertFalse(EntradaConApple.esDeApple(nil))
+        XCTAssertFalse(EntradaConApple.esLaAutorizacionDeApple(nil))
     }
 }
 
@@ -454,67 +461,95 @@ final class UnaHojaALaVezTests: XCTestCase {
     private final class Hoja {}
     private var turno = UnaHojaALaVez<Hoja, String>()
 
-    func testAnOpenSheetAnswersItsCallOnce() {
+    func testTheFirstSheetStartsAtOnceAndAnswersItsCallOnce() {
         let hoja = Hoja()
-        XCTAssertNil(turno.empieza(hoja, "primera"))
+        let comienzo = turno.empieza(hoja, "primera")
+        XCTAssertNil(comienzo.sustituida)
+        XCTAssertTrue(comienzo.arrancaYa)
         XCTAssertTrue(turno.abierta)
         XCTAssertEqual(turno.termina(hoja), "primera")
         XCTAssertFalse(turno.abierta)
         XCTAssertNil(turno.termina(hoja))
     }
 
-    func testANewCallReplacesTheOpenSheetAndHandsItBack() {
+    func testANewCallReplacesTheShownSheetAndWaitsForItToClose() {
         let vieja = Hoja()
         let nueva = Hoja()
         _ = turno.empieza(vieja, "vieja")
-        let sustituida = turno.empieza(nueva, "nueva")
-        XCTAssertTrue(sustituida?.hoja === vieja)
-        XCTAssertEqual(sustituida?.llamada, "vieja")
-        // The replaced sheet's late answer is dropped, and does not close the new one
+        let comienzo = turno.empieza(nueva, "nueva")
+        XCTAssertTrue(comienzo.sustituida?.hoja === vieja)
+        XCTAssertEqual(comienzo.sustituida?.llamada, "vieja")
+        XCTAssertEqual(comienzo.sustituida?.mostrada, true)
+        // Not in the same turn as the old one's cancel
+        XCTAssertFalse(comienzo.arrancaYa)
+        // The old sheet's answer to the cancel is not an answer to any call...
         XCTAssertNil(turno.termina(vieja))
-        XCTAssertTrue(turno.abierta)
+        // ...it starts the new one, once
+        XCTAssertTrue(turno.cerro(vieja) === nueva)
+        XCTAssertNil(turno.cerro(vieja))
         XCTAssertEqual(turno.termina(nueva), "nueva")
+    }
+
+    func testIfTheOldSheetNeverAnswersTheFallbackStartsTheNewOneOnce() {
+        let vieja = Hoja()
+        let nueva = Hoja()
+        _ = turno.empieza(vieja, "vieja")
+        _ = turno.empieza(nueva, "nueva")
+        // The fallback and the late answer go through the same door: only the first starts it
+        XCTAssertTrue(turno.cerro(vieja) === nueva)
+        XCTAssertNil(turno.cerro(vieja))
+        XCTAssertTrue(turno.abierta)
+    }
+
+    func testASheetThatNeverShowedIsReplacedWithoutCancellingIt() {
+        let primera = Hoja()
+        let segunda = Hoja()
+        let tercera = Hoja()
+        _ = turno.empieza(primera, "1")
+        _ = turno.empieza(segunda, "2")
+        let comienzo = turno.empieza(tercera, "3")
+        XCTAssertTrue(comienzo.sustituida?.hoja === segunda)
+        XCTAssertEqual(comienzo.sustituida?.llamada, "2")
+        XCTAssertEqual(comienzo.sustituida?.mostrada, false)
+        // Still waiting for the first one to close
+        XCTAssertFalse(comienzo.arrancaYa)
+        XCTAssertNil(turno.cerro(segunda))
+        XCTAssertTrue(turno.cerro(primera) === tercera)
+        XCTAssertEqual(turno.termina(tercera), "3")
     }
 
     func testAnAnswerFromASheetThatIsNotTheOpenOneIsDropped() {
         let hoja = Hoja()
         XCTAssertNil(turno.termina(hoja))
+        XCTAssertNil(turno.cerro(hoja))
         _ = turno.empieza(hoja, "una")
         XCTAssertNil(turno.termina(Hoja()))
+        XCTAssertNil(turno.cerro(Hoja()))
+        // The open sheet is not a closing one
+        XCTAssertNil(turno.cerro(hoja))
         XCTAssertTrue(turno.abierta)
         XCTAssertEqual(turno.termina(hoja), "una")
     }
 
-    func testASheetLeftOpenAcrossTheBackgroundIsHandedBackOnReturn() {
-        let hoja = Hoja()
-        _ = turno.empieza(hoja, "una")
-        turno.alFondo()
-        XCTAssertTrue(turno.alVolver() === hoja)
-        // Once: a second return without a new trip to the background gives nothing
-        XCTAssertNil(turno.alVolver())
-        XCTAssertEqual(turno.termina(hoja), "una")
+    func testASheetShownAfterWaitingIsCancelledWhenReplaced() {
+        let primera = Hoja()
+        let segunda = Hoja()
+        _ = turno.empieza(primera, "1")
+        _ = turno.empieza(segunda, "2")
+        XCTAssertTrue(turno.cerro(primera) === segunda)
+        let comienzo = turno.empieza(Hoja(), "3")
+        XCTAssertEqual(comienzo.sustituida?.mostrada, true)
+        XCTAssertFalse(comienzo.arrancaYa)
+        XCTAssertNotNil(turno.cerro(segunda))
     }
 
-    func testOnlyAFullTripToTheBackgroundCounts() {
-        let hoja = Hoja()
-        _ = turno.empieza(hoja, "una")
-        // The sheet itself only makes the app inactive: no background, nothing handed back
-        XCTAssertNil(turno.alVolver())
-        // Nothing open when the app left: nothing on return
-        var vacio = UnaHojaALaVez<Hoja, String>()
-        vacio.alFondo()
-        XCTAssertNil(vacio.alVolver())
-    }
-
-    func testTheBackgroundMarkBelongsToTheSheetThatWasOpen() {
-        let vieja = Hoja()
-        let nueva = Hoja()
-        _ = turno.empieza(vieja, "vieja")
-        turno.alFondo()
-        _ = turno.termina(vieja)
-        _ = turno.empieza(nueva, "nueva")
-        // The new sheet was opened after coming back: it is not the stuck one
-        XCTAssertNil(turno.alVolver())
-        XCTAssertTrue(turno.abierta)
+    func testOnceTheOldOneClosedANewCallStartsAtOnceAgain() {
+        let primera = Hoja()
+        let segunda = Hoja()
+        _ = turno.empieza(primera, "1")
+        _ = turno.empieza(segunda, "2")
+        _ = turno.cerro(primera)
+        _ = turno.termina(segunda)
+        XCTAssertTrue(turno.empieza(Hoja(), "3").arrancaYa)
     }
 }

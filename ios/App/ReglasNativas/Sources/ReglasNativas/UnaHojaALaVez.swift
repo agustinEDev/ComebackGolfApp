@@ -7,32 +7,49 @@
    so a second call only comes from a page that no longer waits for the first one
    (remounted, or reloaded); refusing it would leave the button stuck behind a sheet
    that may never answer.
+ - The new sheet is not shown in the same turn as the old one's cancel: it waits until
+   the old one answers the cancel, or until the plugin's fallback gives up waiting
+   (`cerro`, whichever comes first, once). A sheet replaced before it was shown is not
+   cancelled (there is nothing to cancel), and the wait goes on for the shown one.
  - Only the open sheet's answer reaches its call, once: the answer of a replaced or
    already answered sheet is dropped.
- - A sheet still open after the app went to the background and came back is handed
-   back, once, so the plugin can close it if it never answers. Only a real trip to the
-   background counts: the sheet itself only makes the app inactive.
 
  The plugin calls it on the main thread only.
  */
 public struct UnaHojaALaVez<Hoja: AnyObject, Llamada> {
 
+    /// What `empieza` asks of the plugin
+    public struct Comienzo {
+        /// The sheet replaced and its call, to reject; `mostrada`: it was shown, so it is
+        /// cancelled
+        public let sustituida: (hoja: Hoja, llamada: Llamada, mostrada: Bool)?
+        /// Whether the new sheet is shown now (nothing is closing)
+        public let arrancaYa: Bool
+    }
+
     private var hoja: Hoja?
     private var llamada: Llamada?
-    /// The sheet that was open when the app went to the background
-    private weak var alFondoAbierta: Hoja?
+    /// Whether the open sheet was shown
+    private var mostrada = false
+    /// The shown sheet that was cancelled and has not answered yet (kept alive until then)
+    private var cerrando: Hoja?
 
     public init() {}
 
     public var abierta: Bool { hoja != nil }
 
-    /// - Returns: the sheet it replaces and its call, to cancel and reject
-    public mutating func empieza(_ nueva: Hoja, _ suya: Llamada) -> (hoja: Hoja, llamada: Llamada)? {
-        let anterior = hoja.flatMap { vieja in llamada.map { (hoja: vieja, llamada: $0) } }
+    public mutating func empieza(_ nueva: Hoja, _ suya: Llamada) -> Comienzo {
+        var sustituida: (hoja: Hoja, llamada: Llamada, mostrada: Bool)?
+        if let vieja = hoja, let suyaVieja = llamada {
+            sustituida = (vieja, suyaVieja, mostrada)
+            if mostrada {
+                cerrando = vieja
+            }
+        }
         hoja = nueva
         llamada = suya
-        alFondoAbierta = nil
-        return anterior
+        mostrada = cerrando == nil
+        return Comienzo(sustituida: sustituida, arrancaYa: mostrada)
     }
 
     /// - Returns: the call of this sheet if it is the open one, once; nil otherwise
@@ -42,21 +59,25 @@ public struct UnaHojaALaVez<Hoja: AnyObject, Llamada> {
         }
         self.hoja = nil
         llamada = nil
-        alFondoAbierta = nil
+        mostrada = false
         return suya
     }
 
-    /// The app went to the background
-    public mutating func alFondo() {
-        alFondoAbierta = hoja
-    }
+    /**
+     The cancelled sheet answered, or the plugin stopped waiting for it.
 
-    /// - Returns: the sheet that was open when the app left and still is, once
-    public mutating func alVolver() -> Hoja? {
-        defer { alFondoAbierta = nil }
-        guard let hoja, let marcada = alFondoAbierta, marcada === hoja else {
+     - Returns: the open sheet, to show now, once; nil if `esta` is not the one closing
+     */
+    public mutating func cerro(_ esta: Hoja) -> Hoja? {
+        guard let vieja = cerrando, vieja === esta else {
             return nil
         }
+        cerrando = nil
+        // While one is closing, the open sheet has not been shown (`empieza`)
+        guard let hoja else {
+            return nil
+        }
+        mostrada = true
         return hoja
     }
 }

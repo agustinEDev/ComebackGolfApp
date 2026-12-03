@@ -29,14 +29,14 @@ public enum EntradaConApple {
         case cancelado
         /// The nonce is not a SHA-256 in lowercase hexadecimal: no sheet is shown
         case nonceInvalido = "nonce_invalido"
-        /// Anything else: Apple failed, no window, no code or token, a sheet replaced by a
-        /// newer call or left unanswered across the background
+        /// Anything else: Apple failed, no window, no code or token, or a sheet replaced by
+        /// a newer call
         case fallo
     }
 
-    /// How long a sheet left open across the background may still answer once the app is
-    /// back, before the plugin closes it (see UnaHojaALaVez)
-    public static let esperaAlVolver: TimeInterval = 2
+    /// How long a new sheet waits for the one it replaced to answer its cancel before it
+    /// is shown anyway (see UnaHojaALaVez)
+    public static let esperaAlSustituir: TimeInterval = 0.5
 
     /// The SHA-256 of the web app's nonce: 64 lowercase hexadecimal characters, nothing else
     public static func esUnNonceValido(_ nonce: String?) -> Bool {
@@ -85,22 +85,29 @@ public enum EntradaConApple {
         return respuesta
     }
 
+    /// The paths of Apple's sign-in on its host: `/auth` and everything under it
+    public static let autorizacion = "/auth"
+
     /**
-     Whether the WebView is about to load Apple's sign-in, in any frame: it is cancelled.
-     The web app never goes there inside the iOS app (it uses the sheet); this keeps
-     Capacitor from sending it to Safari, where the return would land outside the app.
+     Whether the WebView is about to load, or open in a new window, Apple's sign-in
+     (`https://appleid.apple.com/auth/…`): it is refused. The web app never goes there
+     inside the iOS app (it uses the sheet); this keeps Capacitor from sending it to
+     Safari, where the return would land outside the app. Any other page of that host
+     (the account pages) is left to Capacitor, which opens it in Safari.
      */
-    public static func esDeApple(_ url: URL?) -> Bool {
+    public static func esLaAutorizacionDeApple(_ url: URL?) -> Bool {
         guard
             let url,
-            var host = URLComponents(url: url, resolvingAgainstBaseURL: false)?.host?.lowercased()
+            let partes = URLComponents(url: url.standardized, resolvingAgainstBaseURL: false),
+            var host = partes.host?.lowercased()
         else {
             return false
         }
         while host.hasSuffix(".") {
             host.removeLast()
         }
-        return host == apple || host.hasSuffix(".\(apple)")
+        let ruta = partes.path
+        return host == apple && (ruta == autorizacion || ruta.hasPrefix(autorizacion + "/"))
     }
 
     /// A name with no spaces around it; nil when there is none

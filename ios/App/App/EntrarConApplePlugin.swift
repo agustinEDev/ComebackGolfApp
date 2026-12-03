@@ -18,14 +18,16 @@ import WebKit
  person.
 
  One sheet at a time (UnaHojaALaVez): a new call replaces the open sheet, whose call
- fails; a sheet left open across the background is closed if it has not answered
- shortly after the app is back.
+ fails; the new sheet is shown once the cancelled one has answered (or after a short
+ wait). A sheet is never closed behind the person's back: they may be fetching a code
+ in another app.
 
  Nothing it receives or returns is logged here, and Capacitor's own logging is off on
  iOS (`ios.loggingBehavior` = `none`): it would print every result sent to the page.
 
- It also keeps the WebView away from appleid.apple.com, in any frame: inside the iOS
- app the web app never goes there, and Capacitor would send it to Safari.
+ It also keeps the WebView away from Apple's sign-in (`appleid.apple.com/auth/…`), in
+ any frame: inside the iOS app the web app never goes there, and Capacitor would send
+ it to Safari.
  */
 @objc(EntrarConApplePlugin)
 public class EntrarConApplePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationControllerDelegate {
@@ -43,23 +45,6 @@ public class EntrarConApplePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationC
 
     /// The open sheet and its call. Only touched on the main thread
     private var turno = UnaHojaALaVez<ASAuthorizationController, Pendiente>()
-    private var avisos: [NSObjectProtocol] = []
-
-    override public func load() {
-        let centro = NotificationCenter.default
-        avisos = [
-            centro.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
-                self?.turno.alFondo()
-            },
-            centro.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
-                self?.alVolver()
-            }
-        ]
-    }
-
-    deinit {
-        avisos.forEach(NotificationCenter.default.removeObserver)
-    }
 
     /// `nonce`: the SHA-256 in lowercase hexadecimal of the web app's nonce
     @objc func entra(_ call: CAPPluginCall) {
@@ -92,53 +77,66 @@ public class EntrarConApplePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationC
         nuevo.presentationContextProvider = ancla
         // The page no longer waits for the old one (its button stays disabled while it
         // does): its late answer is dropped by the turn
-        if let sustituida = turno.empieza(nuevo, Pendiente(call: call, ancla: ancla)) {
-            sustituida.hoja.cancel()
+        let comienzo = turno.empieza(nuevo, Pendiente(call: call, ancla: ancla))
+        if let sustituida = comienzo.sustituida {
+            if sustituida.mostrada {
+                cierra(sustituida.hoja)
+            }
             EntrarConApplePlugin.rechaza(sustituida.llamada.call, .fallo)
         }
-        nuevo.performRequests()
+        if comienzo.arrancaYa {
+            nuevo.performRequests()
+        }
+    }
+
+    /// Cancels a shown sheet. The one waiting is shown when it answers the cancel, or
+    /// after a short wait if it never does: never in the same turn as the cancel
+    private func cierra(_ vieja: ASAuthorizationController) {
+        vieja.cancel()
+        DispatchQueue.main.asyncAfter(deadline: .now() + EntradaConApple.esperaAlSustituir) { [weak self] in
+            self?.turno.cerro(vieja)?.performRequests()
+        }
     }
 
     public func authorizationController(
         controller: ASAuthorizationController,
         didCompleteWithAuthorization authorization: ASAuthorization
     ) {
-        guard let pendiente = turno.termina(controller) else {
-            return
+        DispatchQueue.main.async { [weak self] in
+            self?.responde(controller) { call in
+                guard
+                    let credencial = authorization.credential as? ASAuthorizationAppleIDCredential,
+                    let respuesta = EntradaConApple.respuesta(
+                        codigo: credencial.authorizationCode,
+                        token: credencial.identityToken,
+                        nombre: credencial.fullName
+                    )
+                else {
+                    EntrarConApplePlugin.rechaza(call, .fallo)
+                    return
+                }
+                call.resolve(respuesta)
+            }
         }
-        guard
-            let credencial = authorization.credential as? ASAuthorizationAppleIDCredential,
-            let respuesta = EntradaConApple.respuesta(
-                codigo: credencial.authorizationCode,
-                token: credencial.identityToken,
-                nombre: credencial.fullName
-            )
-        else {
-            EntrarConApplePlugin.rechaza(pendiente.call, .fallo)
-            return
-        }
-        pendiente.call.resolve(respuesta)
     }
 
     public func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
-        guard let pendiente = turno.termina(controller) else {
-            return
-        }
         let nsError = error as NSError
-        EntrarConApplePlugin.rechaza(pendiente.call, EntradaConApple.falloDe(dominio: nsError.domain, codigo: nsError.code))
+        let fallo = EntradaConApple.falloDe(dominio: nsError.domain, codigo: nsError.code)
+        DispatchQueue.main.async { [weak self] in
+            self?.responde(controller) { call in
+                EntrarConApplePlugin.rechaza(call, fallo)
+            }
+        }
     }
 
-    /// Back from the background with the sheet still open: a little longer to answer, then closed
-    private func alVolver() {
-        guard let hoja = turno.alVolver() else {
-            return
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + EntradaConApple.esperaAlVolver) { [weak self] in
-            guard let pendiente = self?.turno.termina(hoja) else {
-                return
-            }
-            hoja.cancel()
-            EntrarConApplePlugin.rechaza(pendiente.call, .fallo)
+    /// The open sheet's answer reaches its call, once; a cancelled sheet's answer shows
+    /// the sheet waiting for it; anything else is dropped. On the main thread
+    private func responde(_ controller: ASAuthorizationController, _ con: (CAPPluginCall) -> Void) {
+        if let pendiente = turno.termina(controller) {
+            con(pendiente.call)
+        } else {
+            turno.cerro(controller)?.performRequests()
         }
     }
 
@@ -155,10 +153,10 @@ public class EntrarConApplePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationC
         }
     }
 
-    /// - Returns: true (cancelled, and not sent to Safari) for appleid.apple.com; nil
-    ///   to let Capacitor do what it does with any other address
+    /// - Returns: true (cancelled, and not sent to Safari) for Apple's sign-in; nil to
+    ///   let Capacitor do what it does with any other address
     override public func shouldOverrideLoad(_ navigationAction: WKNavigationAction) -> NSNumber? {
-        guard EntradaConApple.esDeApple(navigationAction.request.url) else {
+        guard EntradaConApple.esLaAutorizacionDeApple(navigationAction.request.url) else {
             return nil
         }
         // The page that went there is still the one shown: it is told the user is back

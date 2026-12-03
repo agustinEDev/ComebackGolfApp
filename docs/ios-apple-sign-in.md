@@ -34,11 +34,11 @@ const respuesta = await Capacitor.Plugins.EntrarConApple.entra({
   the person did not delete), trimmed.
 - It rejects with a fixed message and one of these codes (`error.code`):
 
-  | Code             | When                                                                                                                                |
-  | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-  | `cancelado`      | The person closed the sheet (`ASAuthorizationError.canceled`, 1001)                                                                 |
-  | `nonce_invalido` | The nonce is not 64 lowercase hexadecimal characters: no sheet is shown                                                             |
-  | `fallo`          | Anything else: Apple failed, no window, no code or token, a sheet replaced by a newer call or left unanswered across the background |
+  | Code             | When                                                                                          |
+  | ---------------- | --------------------------------------------------------------------------------------------- |
+  | `cancelado`      | The person closed the sheet (`ASAuthorizationError.canceled`, 1001)                           |
+  | `nonce_invalido` | The nonce is not 64 lowercase hexadecimal characters: no sheet is shown                       |
+  | `fallo`          | Anything else: Apple failed, no window, no code or token, or a sheet replaced by a newer call |
 
   The web app treats `cancelado` as no error (`esCancelacionDeApple`) and the rest as a
   generic failure.
@@ -53,12 +53,13 @@ const respuesta = await Capacitor.Plugins.EntrarConApple.entra({
   `fallo`; its late answer is dropped. Refusing the new call instead could leave the
   page stuck: the web keeps its button disabled while a call is pending, so a second
   call only comes from a page that no longer waits for the first (remounted or
-  reloaded). Each call is answered once; an answer from a sheet that is not the open one
-  is dropped.
-- **A sheet left open across the background** (the app really went to the background,
-  not just inactive under the sheet) gets two seconds after the app is back to answer;
-  if it has not, it is cancelled and its call fails with `fallo`, so the button comes
-  back.
+  reloaded). The new sheet is not shown in the same turn as the cancel: it waits until
+  the old one answers it, or half a second if it never does. Each call is answered once;
+  an answer from a sheet that is not the open one is dropped. Every answer is handled on
+  the main thread.
+- **A sheet is never closed behind the person's back**, not even when the app goes to
+  the background and comes back: they may be fetching a code in another app. A sheet
+  that never answers is replaced by the next call.
 - **Nothing is logged**: no code, token, name or Apple error reaches the console. The
   plugin logs nothing, and Capacitor's own logging is off on iOS
   (`"ios": { "loggingBehavior": "none" }` in `capacitor.config.json`): in Debug it would
@@ -74,13 +75,15 @@ const respuesta = await Capacitor.Plugins.EntrarConApple.entra({
 The rules (nonce, error mapping, response) live in `ReglasNativas/EntradaConApple.swift`
 and run with `swift test` on the Mac.
 
-### appleid.apple.com never loads in the WebView
+### Apple's sign-in never loads in the WebView
 
-The same plugin cancels any navigation of the WebView to `appleid.apple.com` (or a
-subdomain of it), in any frame, so Capacitor never sends it to Safari, and tells the page
-it is back (a `focus` event, as Google's plugin does). A `window.open` to it is refused
-too (`SinPreguntasDeCapacitor`, which stands in front of Capacitor's UI delegate; any
-other new window goes to Capacitor as before). The web app never goes there inside the
+The same plugin cancels any navigation of the WebView to Apple's sign-in, `/auth` and
+anything under it on `appleid.apple.com`, in any frame, so Capacitor never sends it to
+Safari, and tells the page it is back (a `focus` event, as Google's plugin does). A
+`window.open` to it is refused too, and the page told the same way
+(`SinPreguntasDeCapacitor`, which stands in front of Capacitor's UI delegate; any other
+new window goes to Capacitor as before). Any other page of `appleid.apple.com` (the
+account pages, such as `/account/manage`) keeps Capacitor's default: Safari. The web app never goes there inside the
 iOS app; this is defence in depth. Google's sign-in is not
 affected: it runs in an `ASWebAuthenticationSession`, outside the WebView
 ([ios-google-sign-in.md](ios-google-sign-in.md)).
@@ -132,8 +135,9 @@ What to try:
 - an iPhone with **no Apple Account** signed in: close the system's prompt to sign in
   (it may come back as error 1000, `unknown`, which stays `fallo`: the web shows its
   generic error);
-- **double tap** the button, and send the app to the **background** with the sheet open
-  and come back: the button must come back usable;
+- **double tap** the button: one sheet, and the button usable afterwards;
+- send the app to the **background** with the sheet open (fetch a code in another app)
+  and come back: the sheet must still be there and work;
 - on the first test, check in the API whether the **exchanged `id_token` carries the
   nonce**; if not, the API checks it on the identity token the plugin returns. To
   see the first-time sheet again: Settings › your name › Sign-In & Security › Sign in with

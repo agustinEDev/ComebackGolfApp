@@ -44,8 +44,9 @@ final class SinPreguntasDeCapacitor: NSObject, WKUIDelegate {
 
     /**
      `window.open` reaches here, not the navigation policy: Capacitor's delegate opens
-     the address in Safari. Apple's sign-in is refused (the web app never opens it in the
-     iOS app, which uses the native sheet); anything else goes to Capacitor as before.
+     the address in Safari. Apple's sign-in (`appleid.apple.com/auth/…`) is refused (the
+     web app never opens it in the iOS app, which uses the native sheet); anything else
+     goes to Capacitor as before.
      */
     func webView(
         _ webView: WKWebView,
@@ -53,7 +54,11 @@ final class SinPreguntasDeCapacitor: NSObject, WKUIDelegate {
         for navigationAction: WKNavigationAction,
         windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
-        if EntradaConApple.esDeApple(navigationAction.request.url) {
+        if EntradaConApple.esLaAutorizacionDeApple(navigationAction.request.url) {
+            // The page that opened it is told the user is back, as on a navigation
+            DispatchQueue.main.async { [weak webView] in
+                webView?.evaluateJavaScript("window.dispatchEvent(new Event('focus'))")
+            }
             return nil
         }
         return destino?.webView?(webView, createWebViewWith: configuration, for: navigationAction, windowFeatures: windowFeatures)
