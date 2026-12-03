@@ -648,13 +648,40 @@ test('iOS: the Apple sheet takes the web contract, and nothing of the person is 
   });
   assert.match(plugin, /@objc func entra\(_ call: CAPPluginCall\)/);
   assert.match(plugin, /call\.getString\("nonce"\)/);
-  // The nonce is checked before any sheet, one sheet at a time
+  // A call is never left unanswered when the plugin is gone
   assert.match(
     plugin,
-    /guard enCurso == nil else \{\s*rechaza\(call, \.ocupado\)\s*return\s*\}\s*guard EntradaConApple\.esUnNonceValido\(nonce\), let nonce else \{\s*rechaza\(call, \.nonceInvalido\)\s*return\s*\}/,
+    /\[weak self\] in\s*guard let self else \{\s*EntrarConApplePlugin\.rechaza\(call, \.fallo\)\s*return\s*\}/,
   );
+  // The nonce and the window are checked before any sheet: no window, no sheet
+  assert.match(
+    plugin,
+    /guard EntradaConApple\.esUnNonceValido\(nonce\), let nonce else \{\s*EntrarConApplePlugin\.rechaza\(call, \.nonceInvalido\)\s*return\s*\}\s*guard let ventana = ventanaDeLaApp\(\) else \{\s*EntrarConApplePlugin\.rechaza\(call, \.fallo\)\s*return\s*\}/,
+  );
+  assert.doesNotMatch(plugin, /UIWindow\(\)/);
   assert.ok(
     plugin.indexOf('esUnNonceValido') < plugin.indexOf('performRequests()'),
+  );
+  // One sheet at a time: a new call replaces the open one, whose call fails
+  assert.match(
+    plugin,
+    /if let sustituida = turno\.empieza\(nuevo, Pendiente\(call: call, ancla: ancla\)\) \{\s*sustituida\.hoja\.cancel\(\)\s*EntrarConApplePlugin\.rechaza\(sustituida\.llamada\.call, \.fallo\)\s*\}\s*nuevo\.performRequests\(\)/,
+  );
+  // Every answer goes through the turn: only the open sheet's, once
+  assert.equal((plugin.match(/turno\.termina\(/g) ?? []).length, 3);
+  // A sheet left open across the background is closed if it never answers
+  assert.match(
+    plugin,
+    /UIApplication\.didEnterBackgroundNotification[^\n]*\{ \[weak self\] _ in\s*self\?\.turno\.alFondo\(\)\s*\}/,
+  );
+  assert.match(
+    plugin,
+    /UIApplication\.willEnterForegroundNotification[^\n]*\{ \[weak self\] _ in\s*self\?\.alVolver\(\)\s*\}/,
+  );
+  assert.match(plugin, /guard let hoja = turno\.alVolver\(\) else/);
+  assert.match(
+    plugin,
+    /asyncAfter\(deadline: \.now\(\) \+ EntradaConApple\.esperaAlVolver\)/,
   );
   // Name and email, with the hash as the request's nonce
   assert.match(plugin, /requestedScopes = \[\.fullName, \.email\]/);
@@ -670,29 +697,77 @@ test('iOS: the Apple sheet takes the web contract, and nothing of the person is 
   // The code the web app checks first for a closed sheet
   const reglas = lee(`${REGLAS}/EntradaConApple.swift`);
   assert.match(reglas, /case cancelado\n/);
-  // Its rejections carry a fixed message and the code, never Apple's error
-  for (const rechazo of plugin.matchAll(/call\.reject\(([^\n]*)\)/g)) {
-    assert.equal(
-      rechazo[1],
-      'mensajes[fallo] ?? "Sign in with Apple failed", fallo.rawValue',
-    );
+  // One rejection, with a fixed message per code (an exhaustive switch) and the code,
+  // never Apple's error
+  const rechazos = [...plugin.matchAll(/call\.reject\(([^\n]*)\)/g)];
+  assert.equal(rechazos.length, 1);
+  assert.equal(rechazos[0][1], 'mensaje(fallo), fallo.rawValue');
+  const casos = [...reglas.matchAll(/^\s*case (\w+)/gm)].map((m) => m[1]);
+  const mensajes = plugin.slice(plugin.indexOf('static func mensaje('));
+  assert.match(mensajes, /switch fallo \{/);
+  for (const caso of casos) {
+    assert.match(mensajes, new RegExp(`case \\.${caso}: return "[^"]+"`), caso);
   }
+  assert.doesNotMatch(
+    mensajes.slice(0, mensajes.indexOf('\n    }\n')),
+    /default:/,
+  );
   assert.doesNotMatch(
     plugin,
     /print\(|NSLog|os_log|Logger\(|CAPLog|localizedDescription/,
   );
   // The sheet hangs from the app's own window
-  assert.match(plugin, /bridge\?\.webView\?\.window/);
-  assert.match(plugin, /presentationContextProvider = self/);
-  // appleid.apple.com never loads in the WebView, nor goes to Safari
+  assert.match(plugin, /presentationContextProvider = ancla/);
+  // appleid.apple.com never loads in the WebView, nor goes to Safari, and the page
+  // that went there is told it is back
   assert.match(
     plugin,
-    /return EntradaConApple\.esDeApple\(navigationAction\.request\.url\) \? true : nil/,
+    /guard EntradaConApple\.esDeApple\(navigationAction\.request\.url\) else \{\s*return nil\s*\}(?:\s*\/\/[^\n]*)*\s*DispatchQueue\.main\.async \{ \[weak self\] in\s*self\?\.avisaALaPaginaDeQueVolvio\(\)\s*\}\s*return true/,
   );
   assert.match(reglas, /static let apple = "appleid\.apple\.com"/);
   assert.doesNotMatch(plugin, /UIApplication\.shared\.open/);
   // In the Sources build phase, not only declared
   assert.match(proyecto, /\/\* EntrarConApplePlugin\.swift in Sources \*\/,/);
+});
+
+test('iOS: the plugins find the app window and tell the page the same way', () => {
+  const comun = lee(`${IOS}/VentanaDeLaApp.swift`);
+  assert.match(comun, /extension CAPPlugin \{/);
+  assert.match(comun, /bridge\?\.webView\?\.window/);
+  assert.match(comun, /UIWindowScene/);
+  assert.match(comun, /window\.dispatchEvent\(new Event\('focus'\)\)/);
+  assert.match(proyecto, /\/\* VentanaDeLaApp\.swift in Sources \*\/,/);
+  for (const plugin of ['GoogleEnPestanaPlugin', 'EntrarConApplePlugin']) {
+    const codigo = lee(`${IOS}/${plugin}.swift`);
+    assert.match(codigo, /ventanaDeLaApp\(\)/, plugin);
+    assert.match(codigo, /avisaALaPaginaDeQueVolvio\(\)/, plugin);
+    assert.doesNotMatch(codigo, /func ventanaDeLaApp|UIWindowScene/, plugin);
+  }
+});
+
+test('iOS: a new window to appleid.apple.com is refused, not sent to Safari', () => {
+  // `window.open` reaches the UI delegate, not the navigation policy: Capacitor's
+  // would open the address in Safari
+  const proxy = lee(`${IOS}/SinPreguntasDeCapacitor.swift`);
+  assert.match(
+    proxy,
+    /createWebViewWith configuration: WKWebViewConfiguration,[\s\S]*?if EntradaConApple\.esDeApple\(navigationAction\.request\.url\) \{\s*return nil\s*\}\s*return destino\?\.webView\?\(/,
+  );
+});
+
+test('iOS: Capacitor logs nothing, so no plugin result reaches the console', () => {
+  // CAPLog prints every result going "TO JS" and the bridge script logs the calls:
+  // the Apple sheet's code, token and name with them. Only on iOS: no Android plugin
+  // returns anything of the person
+  assert.equal(config.ios.loggingBehavior, 'none');
+  assert.equal(config.loggingBehavior, undefined);
+  assert.equal(config.android.loggingBehavior, undefined);
+  const descriptor = lee(`${CORE_IOS}/CAPInstanceDescriptor.swift`);
+  assert.match(descriptor, /config\[keyPath: "ios\.loggingBehavior"\]/);
+  assert.match(
+    lee(`${CORE_IOS}/CAPBridgeViewController.swift`),
+    /CAPLog\.enableLogging = configuration\.loggingEnabled/,
+  );
 });
 
 test('iOS: no native HTTP or cookies patching the web app', () => {
@@ -882,9 +957,9 @@ test('iOS: the plugin that opens Google has the Android name and adds no method'
   // Only a main-frame navigation that the main frame of the site started
   assert.match(plugin, /IdaAGoogle\.laPideElSitio\(/);
   assert.match(plugin, /navigationAction\.targetFrame\?\.isMainFrame/);
-  // The sheet hangs from the app's own window, never from a window of no scene
-  assert.match(plugin, /bridge\?\.webView\?\.window/);
-  assert.match(plugin, /UIWindowScene/);
+  // The sheet hangs from the app's own window (VentanaDeLaApp), never from a window
+  // of no scene
+  assert.match(plugin, /guard let ventana = ventanaDeLaApp\(\) else/);
   assert.doesNotMatch(plugin, /ASPresentationAnchor\(\)/);
 });
 

@@ -13,7 +13,8 @@
     "allowMixedContent": false
   },
   "ios": {
-    "limitsNavigationsToAppBoundDomains": true
+    "limitsNavigationsToAppBoundDomains": true,
+    "loggingBehavior": "none"
   },
   "plugins": {
     "CapacitorHttp": {

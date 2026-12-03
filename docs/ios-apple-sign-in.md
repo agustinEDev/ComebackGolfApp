@@ -34,18 +34,40 @@ const respuesta = await Capacitor.Plugins.EntrarConApple.entra({
   the person did not delete), trimmed.
 - It rejects with a fixed message and one of these codes (`error.code`):
 
-  | Code             | When                                                                     |
-  | ---------------- | ------------------------------------------------------------------------ |
-  | `cancelado`      | The person closed the sheet (`ASAuthorizationError.canceled`, 1001)      |
-  | `ocupado`        | Another sheet is still open: one call at a time                          |
-  | `nonce_invalido` | The nonce is not 64 lowercase hexadecimal characters: no sheet is shown  |
-  | `fallo`          | Anything else: Apple failed, no window, no code or token in the response |
+  | Code             | When                                                                                                                                |
+  | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+  | `cancelado`      | The person closed the sheet (`ASAuthorizationError.canceled`, 1001)                                                                 |
+  | `nonce_invalido` | The nonce is not 64 lowercase hexadecimal characters: no sheet is shown                                                             |
+  | `fallo`          | Anything else: Apple failed, no window, no code or token, a sheet replaced by a newer call or left unanswered across the background |
 
   The web app treats `cancelado` as no error (`esCancelacionDeApple`) and the rest as a
   generic failure.
 
-- **Nothing is logged**: no code, token, name or Apple error reaches the console.
-- The sheet hangs from the WebView's window.
+- **Why the identity token too**: the web app sends it with the code to
+  `POST /api/v1/auth/apple/native`. The API checks the nonce on the `id_token` it gets
+  by exchanging the code; if that token carries no nonce (Apple documents the nonce for
+  the token the sheet returns, not for the exchanged one), the API checks it on this one
+  instead, after verifying its signature, issuer, audience (the bundle id) and expiry.
+- **One sheet at a time** (`ReglasNativas/UnaHojaALaVez.swift`): a new call while a
+  sheet is open **replaces** it. The old sheet is cancelled and its call fails with
+  `fallo`; its late answer is dropped. Refusing the new call instead could leave the
+  page stuck: the web keeps its button disabled while a call is pending, so a second
+  call only comes from a page that no longer waits for the first (remounted or
+  reloaded). Each call is answered once; an answer from a sheet that is not the open one
+  is dropped.
+- **A sheet left open across the background** (the app really went to the background,
+  not just inactive under the sheet) gets two seconds after the app is back to answer;
+  if it has not, it is cancelled and its call fails with `fallo`, so the button comes
+  back.
+- **Nothing is logged**: no code, token, name or Apple error reaches the console. The
+  plugin logs nothing, and Capacitor's own logging is off on iOS
+  (`"ios": { "loggingBehavior": "none" }` in `capacitor.config.json`): in Debug it would
+  print every result sent to the page («TO JS») and the bridge script would log the
+  calls. The web's own `console` messages no longer reach Xcode's console either; Safari's
+  Web Inspector still shows them. Android is untouched (no Android plugin returns
+  anything of the person).
+- The sheet hangs from the WebView's window (or the scene's key window). With no window,
+  the call fails with `fallo` and no sheet is shown.
 - `EntrarConApple` is in the bridge allowlist (`PuertaDelPuente.permitidos`), next to
   `BarrasDelSistema` and `Console`; its class name (`EntrarConApplePlugin`) is not.
 
@@ -55,8 +77,11 @@ and run with `swift test` on the Mac.
 ### appleid.apple.com never loads in the WebView
 
 The same plugin cancels any navigation of the WebView to `appleid.apple.com` (or a
-subdomain of it), in any frame, so Capacitor never sends it to Safari. The web app never
-goes there inside the iOS app; this is defence in depth. Google's sign-in is not
+subdomain of it), in any frame, so Capacitor never sends it to Safari, and tells the page
+it is back (a `focus` event, as Google's plugin does). A `window.open` to it is refused
+too (`SinPreguntasDeCapacitor`, which stands in front of Capacitor's UI delegate; any
+other new window goes to Capacitor as before). The web app never goes there inside the
+iOS app; this is defence in depth. Google's sign-in is not
 affected: it runs in an `ASWebAuthenticationSession`, outside the WebView
 ([ios-google-sign-in.md](ios-google-sign-in.md)).
 
@@ -76,7 +101,12 @@ first time Xcode signs with the team and provisioning updates allowed.
    «Sign In with Apple» already shows (it comes from `App.entitlements`). If Xcode
    reports the profile does not include it, press «Try Again» or build once with
    `-allowProvisioningUpdates`.
-3. **The API** must accept the native flow: `POST /api/v1/auth/apple/native`, with
+3. **Account deletion and unlinking** must revoke the grant with the client it was
+   made for: a link made in the iOS app was made with the bundle id
+   (`com.comebackgolf.app`), not the Services ID, so `POST https://appleid.apple.com/auth/revoke`
+   must use that `client_id` (and its client secret). The API already stores `client_id`
+   per link; this is the reminder to use it.
+4. **The API** must accept the native flow: `POST /api/v1/auth/apple/native`, with
    `client_id` and `aud` = the bundle id `com.comebackgolf.app` (`APPLE_BUNDLE_ID`).
    And **the web** released with `appleSignIn.js` (it already calls this plugin).
 
@@ -92,15 +122,28 @@ xcrun devicectl device install app --device <id> \
   /Volumes/Datos/Xcode-DerivedData/Build/Products/Debug-iphoneos/App.app
 ```
 
-What to try: sign in for the first time (the name reaches the profile), sign in again
-(no name: Apple only sends it once), close the sheet (no error message), «Hide my email»
-(the relay address), and an account already registered with that email (auto-link). To
-see the first-time sheet again: Settings › your name › Sign-In & Security › Sign in with
-Apple › Comeback Golf › Stop using Apple ID.
+What to try:
+
+- sign in for the first time (the name reaches the profile), and again (no name: Apple
+  only sends it once);
+- close the sheet (no error message);
+- «Hide my email» (the relay address), and an account already registered with that
+  email (auto-link);
+- an iPhone with **no Apple Account** signed in: close the system's prompt to sign in
+  (it may come back as error 1000, `unknown`, which stays `fallo`: the web shows its
+  generic error);
+- **double tap** the button, and send the app to the **background** with the sheet open
+  and come back: the button must come back usable;
+- on the first test, check in the API whether the **exchanged `id_token` carries the
+  nonce**; if not, the API checks it on the identity token the plugin returns. To
+  see the first-time sheet again: Settings › your name › Sign-In & Security › Sign in with
+  Apple › Comeback Golf › Stop using Apple ID.
 
 ## Known limits
 
 - Not tried on a device yet: no simulator runtime is installed.
 - An iPhone with no Apple Account signed in shows the system's own prompt to sign in;
-  closing it may arrive as a failure other than `cancelado`, so the web shows its generic
-  error.
+  closing it may arrive as error 1000 (`unknown`), which stays `fallo` on purpose
+  (conservative: 1000 is also a real failure), so the web shows its generic error.
+- After changing `capacitor.config.json`, run `npx cap sync ios`: the iOS project reads
+  its own copy (`ios/App/App/capacitor.config.json`, not in the repository).

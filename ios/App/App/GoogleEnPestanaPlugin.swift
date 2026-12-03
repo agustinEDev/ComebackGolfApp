@@ -93,15 +93,6 @@ public class GoogleEnPestanaPlugin: CAPPlugin, CAPBridgedPlugin {
         sesion = nueva
     }
 
-    /// The window of the WebView, or the key window of the app's scene
-    private func ventanaDeLaApp() -> UIWindow? {
-        if let ventana = bridge?.webView?.window {
-            return ventana
-        }
-        let escenas = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        return escenas.lazy.compactMap { $0.keyWindow ?? $0.windows.first }.first
-    }
-
     private func termina(_ este: Int, _ ida: IdaAGoogle, _ salida: Date, _ vuelta: URL?) {
         guard este == intento else {
             return
@@ -127,7 +118,7 @@ public class GoogleEnPestanaPlugin: CAPPlugin, CAPBridgedPlugin {
      with the event it also listens to.
      */
     private func avisaDeQueVolvio() {
-        bridge?.webView?.evaluateJavaScript("window.dispatchEvent(new Event('focus'))")
+        avisaALaPaginaDeQueVolvio()
     }
 }
 

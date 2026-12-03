@@ -376,7 +376,6 @@ final class EntradaConAppleTests: XCTestCase {
     }
 
     func testTheCodesTheWebAppReads() {
-        XCTAssertEqual(EntradaConApple.Fallo.ocupado.rawValue, "ocupado")
         XCTAssertEqual(EntradaConApple.Fallo.nonceInvalido.rawValue, "nonce_invalido")
         XCTAssertEqual(EntradaConApple.Fallo.fallo.rawValue, "fallo")
     }
@@ -447,5 +446,75 @@ final class EntradaConAppleTests: XCTestCase {
             XCTAssertFalse(EntradaConApple.esDeApple(URL(string: texto)), texto)
         }
         XCTAssertFalse(EntradaConApple.esDeApple(nil))
+    }
+}
+
+final class UnaHojaALaVezTests: XCTestCase {
+
+    private final class Hoja {}
+    private var turno = UnaHojaALaVez<Hoja, String>()
+
+    func testAnOpenSheetAnswersItsCallOnce() {
+        let hoja = Hoja()
+        XCTAssertNil(turno.empieza(hoja, "primera"))
+        XCTAssertTrue(turno.abierta)
+        XCTAssertEqual(turno.termina(hoja), "primera")
+        XCTAssertFalse(turno.abierta)
+        XCTAssertNil(turno.termina(hoja))
+    }
+
+    func testANewCallReplacesTheOpenSheetAndHandsItBack() {
+        let vieja = Hoja()
+        let nueva = Hoja()
+        _ = turno.empieza(vieja, "vieja")
+        let sustituida = turno.empieza(nueva, "nueva")
+        XCTAssertTrue(sustituida?.hoja === vieja)
+        XCTAssertEqual(sustituida?.llamada, "vieja")
+        // The replaced sheet's late answer is dropped, and does not close the new one
+        XCTAssertNil(turno.termina(vieja))
+        XCTAssertTrue(turno.abierta)
+        XCTAssertEqual(turno.termina(nueva), "nueva")
+    }
+
+    func testAnAnswerFromASheetThatIsNotTheOpenOneIsDropped() {
+        let hoja = Hoja()
+        XCTAssertNil(turno.termina(hoja))
+        _ = turno.empieza(hoja, "una")
+        XCTAssertNil(turno.termina(Hoja()))
+        XCTAssertTrue(turno.abierta)
+        XCTAssertEqual(turno.termina(hoja), "una")
+    }
+
+    func testASheetLeftOpenAcrossTheBackgroundIsHandedBackOnReturn() {
+        let hoja = Hoja()
+        _ = turno.empieza(hoja, "una")
+        turno.alFondo()
+        XCTAssertTrue(turno.alVolver() === hoja)
+        // Once: a second return without a new trip to the background gives nothing
+        XCTAssertNil(turno.alVolver())
+        XCTAssertEqual(turno.termina(hoja), "una")
+    }
+
+    func testOnlyAFullTripToTheBackgroundCounts() {
+        let hoja = Hoja()
+        _ = turno.empieza(hoja, "una")
+        // The sheet itself only makes the app inactive: no background, nothing handed back
+        XCTAssertNil(turno.alVolver())
+        // Nothing open when the app left: nothing on return
+        var vacio = UnaHojaALaVez<Hoja, String>()
+        vacio.alFondo()
+        XCTAssertNil(vacio.alVolver())
+    }
+
+    func testTheBackgroundMarkBelongsToTheSheetThatWasOpen() {
+        let vieja = Hoja()
+        let nueva = Hoja()
+        _ = turno.empieza(vieja, "vieja")
+        turno.alFondo()
+        _ = turno.termina(vieja)
+        _ = turno.empieza(nueva, "nueva")
+        // The new sheet was opened after coming back: it is not the stuck one
+        XCTAssertNil(turno.alVolver())
+        XCTAssertTrue(turno.abierta)
     }
 }

@@ -42,6 +42,23 @@ final class SinPreguntasDeCapacitor: NSObject, WKUIDelegate {
         )
     }
 
+    /**
+     `window.open` reaches here, not the navigation policy: Capacitor's delegate opens
+     the address in Safari. Apple's sign-in is refused (the web app never opens it in the
+     iOS app, which uses the native sheet); anything else goes to Capacitor as before.
+     */
+    func webView(
+        _ webView: WKWebView,
+        createWebViewWith configuration: WKWebViewConfiguration,
+        for navigationAction: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        if EntradaConApple.esDeApple(navigationAction.request.url) {
+            return nil
+        }
+        return destino?.webView?(webView, createWebViewWith: configuration, for: navigationAction, windowFeatures: windowFeatures)
+    }
+
     override func responds(to selector: Selector!) -> Bool {
         return super.responds(to: selector) || (destino?.responds(to: selector) ?? false)
     }

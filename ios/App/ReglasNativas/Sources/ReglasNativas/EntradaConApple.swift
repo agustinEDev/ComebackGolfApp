@@ -27,13 +27,16 @@ public enum EntradaConApple {
     public enum Fallo: String {
         /// The person closed the sheet
         case cancelado
-        /// Another sign-in is still open
-        case ocupado
         /// The nonce is not a SHA-256 in lowercase hexadecimal: no sheet is shown
         case nonceInvalido = "nonce_invalido"
-        /// Anything else: Apple failed, or gave no code or token
+        /// Anything else: Apple failed, no window, no code or token, a sheet replaced by a
+        /// newer call or left unanswered across the background
         case fallo
     }
+
+    /// How long a sheet left open across the background may still answer once the app is
+    /// back, before the plugin closes it (see UnaHojaALaVez)
+    public static let esperaAlVolver: TimeInterval = 2
 
     /// The SHA-256 of the web app's nonce: 64 lowercase hexadecimal characters, nothing else
     public static func esUnNonceValido(_ nonce: String?) -> Bool {
