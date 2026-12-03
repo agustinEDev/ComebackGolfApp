@@ -6,6 +6,12 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 
 ## [Unreleased]
 
+### Changed
+
+- **Bigger logo on the iOS icon.** The iOS icon now has its own image with the monogram at about
+  76 % of the height; it reused Android's adaptive-icon artwork, whose safe-zone margin left the logo
+  small on the iPhone. Android's icon is unchanged.
+
 ### Added
 
 - **Sign in with Apple on Android, like Google's.** Apple's page opens in a Custom Tab of a
