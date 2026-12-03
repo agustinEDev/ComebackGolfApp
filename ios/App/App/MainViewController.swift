@@ -8,6 +8,7 @@ class MainViewController: CAPBridgeViewController {
 
     /// Kept here: the WebView holds its UI delegate weakly
     private var sinPreguntasDeCapacitor: SinPreguntasDeCapacitor?
+    private var sinVentanasDeApple: SinVentanasDeApple?
     /// Marks the new folders once a page has loaded (see SinCopiaDeSeguridad)
     private var alCargar: NSKeyValueObservation?
 
@@ -24,6 +25,8 @@ class MainViewController: CAPBridgeViewController {
         bridge.registerPluginInstance(BlockedWebViewPlugin())
         // Not a replacement: how Google's sign-in page opens (see the class)
         bridge.registerPluginInstance(GoogleEnPestanaPlugin())
+        // Apple's sign-in sheet, and appleid.apple.com kept out of the WebView (see the class)
+        bridge.registerPluginInstance(EntrarConApplePlugin())
         bridge.registerPluginInstance(BarrasDelSistemaPlugin())
 
         soloElSitioLlegaAlPuente(bridge)
@@ -43,7 +46,7 @@ class MainViewController: CAPBridgeViewController {
         webView?.scrollView.backgroundColor = fondo
     }
 
-    /// Capacitor's UI delegate, put behind SinPreguntasDeCapacitor
+    /// Capacitor's UI delegate, put behind SinPreguntasDeCapacitor and SinVentanasDeApple
     private func cierraLasPreguntasDeCapacitor(_ bridge: CAPBridgeProtocol) {
         guard let puente = bridge as? CapacitorBridge else {
             fatalError("The Capacitor bridge is not the expected one: its cookie prompts cannot be closed")
@@ -51,7 +54,10 @@ class MainViewController: CAPBridgeViewController {
         let manejador = puente.webViewDelegationHandler
         let sinPreguntas = SinPreguntasDeCapacitor(destino: manejador)
         sinPreguntasDeCapacitor = sinPreguntas
-        webView?.uiDelegate = sinPreguntas
+        // In front of both: no new window to Apple's sign-in (see the class)
+        let sinVentanas = SinVentanasDeApple(destino: sinPreguntas)
+        sinVentanasDeApple = sinVentanas
+        webView?.uiDelegate = sinVentanas
     }
 
     /// The message handler of the bridge, put back behind the check of SoloElSitio

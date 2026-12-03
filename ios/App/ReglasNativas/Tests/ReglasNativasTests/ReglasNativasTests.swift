@@ -1,3 +1,4 @@
+import AuthenticationServices
 import XCTest
 @testable import ReglasNativas
 
@@ -205,6 +206,8 @@ final class PuertaDelPuenteTests: XCTestCase {
     func testOnlyThePluginsTheWebAppUsesAreReached() {
         XCTAssertTrue(PuertaDelPuente.deja(tipo: "message", plugin: "BarrasDelSistema"))
         XCTAssertTrue(PuertaDelPuente.deja(tipo: "message", plugin: "Console"))
+        XCTAssertTrue(PuertaDelPuente.deja(tipo: "message", plugin: "EntrarConApple"))
+        XCTAssertEqual(PuertaDelPuente.permitidos, ["BarrasDelSistema", "Console", "EntrarConApple"])
     }
 
     func testNoPluginIsReachedByItsClassNameOrAnyOtherName() {
@@ -213,7 +216,8 @@ final class PuertaDelPuenteTests: XCTestCase {
             "CAPHttpPlugin", "CAPCookiesPlugin", "CAPWebViewPlugin", "CAPSystemBarsPlugin",
             "CAPConsolePlugin", "BlockedHttpPlugin", "BarrasDelSistemaPlugin", "GoogleEnPestanaPlugin",
             "CapacitorHttp", "CapacitorCookies", "WebView", "SystemBars", "GoogleEnPestana",
-            "App", "", "barrasdelsistema", "BarrasDelSistema ", "Console\u{0}"
+            "App", "", "barrasdelsistema", "BarrasDelSistema ", "Console\u{0}",
+            "EntrarConApplePlugin", "entrarconapple", "EntrarConApple "
         ] {
             XCTAssertFalse(PuertaDelPuente.deja(tipo: "message", plugin: plugin), plugin)
         }
@@ -318,5 +322,273 @@ final class CarpetasSinCopiaTests: XCTestCase {
             "/app/Documents", "/app/Library/Application Support", "/app/Library/Cookies",
             "/app/Library/Preferences", "/app/Library/WebKit"
         ])
+    }
+}
+
+final class EntradaConAppleTests: XCTestCase {
+
+    private let sha = String(repeating: "0123456789abcdef", count: 4)
+
+    func testTakesTheSha256OfTheNonceInLowercaseHex() {
+        XCTAssertTrue(EntradaConApple.esUnNonceValido(sha))
+        XCTAssertTrue(EntradaConApple.esUnNonceValido(String(repeating: "f", count: 64)))
+    }
+
+    func testRefusesAnyOtherNonce() {
+        let sinUltimo = String(sha.dropLast())
+        let sinPrimero = String(sha.dropFirst())
+        let sinDos = String(sha.dropLast(2))
+        let casos: [String] = [
+            "", sinUltimo, sha + "0", sha.uppercased(),
+            sinUltimo + "g", sinUltimo + " ", " " + sinPrimero,
+            sinUltimo + "\u{0}", sinUltimo + "\n",
+            sinUltimo + "٣", // an Arabic-Indic digit
+            sinDos + "é", // 64 bytes, 63 characters
+            "Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4" // base64url, 64 chars
+        ]
+        for nonce in casos {
+            XCTAssertFalse(EntradaConApple.esUnNonceValido(nonce), nonce)
+        }
+        XCTAssertFalse(EntradaConApple.esUnNonceValido(nil))
+    }
+
+    func testTheErrorDomainAndTheCancelCodeAreTheSdkOnes() {
+        XCTAssertEqual(EntradaConApple.dominioDelError, ASAuthorizationError.errorDomain)
+        XCTAssertEqual(EntradaConApple.cancelado, ASAuthorizationError.Code.canceled.rawValue)
+    }
+
+    func testOnlyClosingTheSheetIsACancel() {
+        XCTAssertEqual(
+            EntradaConApple.falloDe(dominio: ASAuthorizationError.errorDomain, codigo: ASAuthorizationError.Code.canceled.rawValue),
+            .cancelado)
+        // The code the web app reads first
+        XCTAssertEqual(EntradaConApple.Fallo.cancelado.rawValue, "cancelado")
+        for (dominio, codigo) in [
+            (ASAuthorizationError.errorDomain, ASAuthorizationError.Code.unknown.rawValue),
+            (ASAuthorizationError.errorDomain, ASAuthorizationError.Code.failed.rawValue),
+            (ASAuthorizationError.errorDomain, ASAuthorizationError.Code.invalidResponse.rawValue),
+            (ASAuthorizationError.errorDomain, ASAuthorizationError.Code.notHandled.rawValue),
+            (NSURLErrorDomain, 1001),
+            ("", 1001)
+        ] {
+            XCTAssertEqual(EntradaConApple.falloDe(dominio: dominio, codigo: codigo), .fallo, "\(dominio) \(codigo)")
+        }
+    }
+
+    func testAFailureCarriesApplesNumericCodeAndNothingElse() {
+        for codigo in [1000, 1001, 1004, 1006] {
+            let datos = EntradaConApple.datosDelFallo(dominio: ASAuthorizationError.errorDomain, codigo: codigo)
+            XCTAssertEqual(datos?.count, 1)
+            XCTAssertEqual(datos?["codigo"] as? Int, codigo)
+        }
+        // Not Apple's: no code (it could be anything)
+        XCTAssertNil(EntradaConApple.datosDelFallo(dominio: NSURLErrorDomain, codigo: 1000))
+        XCTAssertNil(EntradaConApple.datosDelFallo(dominio: "", codigo: 1000))
+    }
+
+    func testThePageIsToldOnlyForTheMainFrameOrANewWindow() {
+        XCTAssertTrue(EntradaConApple.avisaALaPagina(destinoPrincipal: true))
+        XCTAssertTrue(EntradaConApple.avisaALaPagina(destinoPrincipal: nil))
+        XCTAssertFalse(EntradaConApple.avisaALaPagina(destinoPrincipal: false))
+    }
+
+    func testTheEventThePageListensTo() {
+        XCTAssertEqual(AvisoALaPagina.deQueVolvio, "window.dispatchEvent(new Event('focus'))")
+    }
+
+    func testTheCodesTheWebAppReads() {
+        XCTAssertEqual(EntradaConApple.Fallo.nonceInvalido.rawValue, "nonce_invalido")
+        XCTAssertEqual(EntradaConApple.Fallo.fallo.rawValue, "fallo")
+    }
+
+    private func nombre(_ propio: String?, _ apellido: String?) -> PersonNameComponents {
+        var nombre = PersonNameComponents()
+        nombre.givenName = propio
+        nombre.familyName = apellido
+        return nombre
+    }
+
+    func testResolvesWithTheCodeTheTokenAndTheName() {
+        let respuesta = EntradaConApple.respuesta(
+            codigo: Data("c0de".utf8), token: Data("ey.token".utf8), nombre: nombre(" Ana ", "García\n"))
+        XCTAssertEqual(respuesta, [
+            "authorizationCode": "c0de", "identityToken": "ey.token",
+            "givenName": "Ana", "familyName": "García"
+        ])
+    }
+
+    func testLeavesOutTheNamesAppleDoesNotGive() {
+        let token = Data("ey.token".utf8)
+        let codigo = Data("c0de".utf8)
+        let solo = ["authorizationCode": "c0de", "identityToken": "ey.token"]
+        XCTAssertEqual(EntradaConApple.respuesta(codigo: codigo, token: token, nombre: nil), solo)
+        XCTAssertEqual(EntradaConApple.respuesta(codigo: codigo, token: token, nombre: nombre(nil, nil)), solo)
+        XCTAssertEqual(EntradaConApple.respuesta(codigo: codigo, token: token, nombre: nombre("  ", "")), solo)
+        XCTAssertEqual(
+            EntradaConApple.respuesta(codigo: codigo, token: token, nombre: nombre(nil, "Pérez")),
+            solo.merging(["familyName": "Pérez"]) { $1 })
+        XCTAssertEqual(
+            EntradaConApple.respuesta(codigo: codigo, token: token, nombre: nombre("Ana", nil)),
+            solo.merging(["givenName": "Ana"]) { $1 })
+    }
+
+    func testNoCodeOrNoTokenIsAFailure() {
+        let bien = Data("x".utf8)
+        let malo = Data([0xFF, 0xFE])
+        for (codigo, token) in [(nil, bien), (bien, nil), (Data(), bien), (bien, Data()), (malo, bien), (bien, malo)] {
+            XCTAssertNil(EntradaConApple.respuesta(codigo: codigo, token: token, nombre: nil))
+        }
+    }
+
+    func testAppleSignInAuthorizationNeverLoadsInTheWebView() {
+        for texto in [
+            "https://appleid.apple.com/auth/authorize?client_id=x",
+            "https://APPLEID.apple.com/auth/authorize",
+            "https://appleid.apple.com./auth/authorize",
+            "http://appleid.apple.com/auth/authorize",
+            "https://appleid.apple.com:443/auth/authorize",
+            "https://user@appleid.apple.com/auth/authorize",
+            "https://appleid.apple.com/auth/",
+            "https://appleid.apple.com/auth",
+            "https://appleid.apple.com/auth/authorize/continue",
+            "https://appleid.apple.com/account/../auth/authorize"
+        ] {
+            XCTAssertTrue(EntradaConApple.esLaAutorizacionDeApple(URL(string: texto)), texto)
+        }
+    }
+
+    func testEverythingElseIsLeftToTheOtherRules() {
+        for texto in [
+            // Other pages of Apple's account site: Capacitor's default (Safari)
+            "https://appleid.apple.com/", "https://appleid.apple.com/account/manage",
+            "https://appleid.apple.com/authorize", "https://appleid.apple.com/authx/authorize",
+            "https://appleid.apple.com/?r=/auth/authorize",
+            "https://www.comebackgolf.com/auth/apple/callback",
+            "https://api.comebackgolf.com/api/v1/auth/apple/callback",
+            "https://accounts.google.com/o/oauth2/v2/auth",
+            "https://apple.com/auth/authorize", "https://idmsa.apple.com/auth/authorize",
+            "https://appleid.apple.com.evil.com/auth/authorize", "https://evilappleid.apple.com/auth/authorize",
+            "https://www.comebackgolf.com/?r=https://appleid.apple.com/auth/authorize",
+            "capacitor://localhost/error.html", "about:blank"
+        ] {
+            XCTAssertFalse(EntradaConApple.esLaAutorizacionDeApple(URL(string: texto)), texto)
+        }
+        XCTAssertFalse(EntradaConApple.esLaAutorizacionDeApple(nil))
+    }
+}
+
+final class UnaHojaALaVezTests: XCTestCase {
+
+    private final class Hoja {}
+    private var turno = UnaHojaALaVez<Hoja, String>()
+
+    func testTheFirstSheetStartsAtOnceAndAnswersItsCallOnce() {
+        let hoja = Hoja()
+        let comienzo = turno.empieza(hoja, "primera")
+        XCTAssertNil(comienzo.sustituida)
+        XCTAssertTrue(comienzo.arrancaYa)
+        XCTAssertTrue(turno.abierta)
+        XCTAssertEqual(turno.termina(hoja), "primera")
+        XCTAssertFalse(turno.abierta)
+        XCTAssertNil(turno.termina(hoja))
+    }
+
+    func testANewCallReplacesTheShownSheetAndWaitsForItToClose() {
+        let vieja = Hoja()
+        let nueva = Hoja()
+        _ = turno.empieza(vieja, "vieja")
+        let comienzo = turno.empieza(nueva, "nueva")
+        XCTAssertTrue(comienzo.sustituida?.hoja === vieja)
+        XCTAssertEqual(comienzo.sustituida?.llamada, "vieja")
+        XCTAssertEqual(comienzo.sustituida?.mostrada, true)
+        // Not in the same turn as the old one's cancel
+        XCTAssertFalse(comienzo.arrancaYa)
+        // The old sheet's answer to the cancel is not an answer to any call...
+        XCTAssertNil(turno.termina(vieja))
+        // ...it starts the new one, once
+        XCTAssertTrue(turno.cerro(vieja) === nueva)
+        XCTAssertNil(turno.cerro(vieja))
+        XCTAssertEqual(turno.termina(nueva), "nueva")
+    }
+
+    func testIfTheOldSheetNeverAnswersTheFallbackStartsTheNewOneOnce() {
+        let vieja = Hoja()
+        let nueva = Hoja()
+        _ = turno.empieza(vieja, "vieja")
+        _ = turno.empieza(nueva, "nueva")
+        // The fallback and the late answer go through the same door: only the first starts it
+        XCTAssertTrue(turno.cerro(vieja) === nueva)
+        XCTAssertNil(turno.cerro(vieja))
+        XCTAssertTrue(turno.abierta)
+    }
+
+    func testASheetThatNeverShowedIsReplacedWithoutCancellingIt() {
+        let primera = Hoja()
+        let segunda = Hoja()
+        let tercera = Hoja()
+        _ = turno.empieza(primera, "1")
+        _ = turno.empieza(segunda, "2")
+        let comienzo = turno.empieza(tercera, "3")
+        XCTAssertTrue(comienzo.sustituida?.hoja === segunda)
+        XCTAssertEqual(comienzo.sustituida?.llamada, "2")
+        XCTAssertEqual(comienzo.sustituida?.mostrada, false)
+        // Still waiting for the first one to close
+        XCTAssertFalse(comienzo.arrancaYa)
+        XCTAssertNil(turno.cerro(segunda))
+        XCTAssertTrue(turno.cerro(primera) === tercera)
+        XCTAssertEqual(turno.termina(tercera), "3")
+    }
+
+    func testAnAnswerFromASheetThatIsNotTheOpenOneIsDropped() {
+        let hoja = Hoja()
+        XCTAssertNil(turno.termina(hoja))
+        XCTAssertNil(turno.cerro(hoja))
+        _ = turno.empieza(hoja, "una")
+        XCTAssertNil(turno.termina(Hoja()))
+        XCTAssertNil(turno.cerro(Hoja()))
+        // The open sheet is not a closing one
+        XCTAssertNil(turno.cerro(hoja))
+        XCTAssertTrue(turno.abierta)
+        XCTAssertEqual(turno.termina(hoja), "una")
+    }
+
+    func testASheetShownAfterWaitingIsCancelledWhenReplaced() {
+        let primera = Hoja()
+        let segunda = Hoja()
+        _ = turno.empieza(primera, "1")
+        _ = turno.empieza(segunda, "2")
+        XCTAssertTrue(turno.cerro(primera) === segunda)
+        let comienzo = turno.empieza(Hoja(), "3")
+        XCTAssertEqual(comienzo.sustituida?.mostrada, true)
+        XCTAssertFalse(comienzo.arrancaYa)
+        XCTAssertNotNil(turno.cerro(segunda))
+    }
+
+    private final class Ancla {}
+
+    func testTheCancelledSheetsCallAndAnchorLiveUntilItCloses() {
+        var conAncla = UnaHojaALaVez<Hoja, Ancla>()
+        let vieja = Hoja()
+        weak var anclaVieja: Ancla?
+        do {
+            let ancla = Ancla()
+            anclaVieja = ancla
+            _ = conAncla.empieza(vieja, ancla)
+        }
+        _ = conAncla.empieza(Hoja(), Ancla())
+        // The sheet being cancelled may still need where it hangs from
+        XCTAssertNotNil(anclaVieja)
+        _ = conAncla.cerro(vieja)
+        XCTAssertNil(anclaVieja)
+    }
+
+    func testOnceTheOldOneClosedANewCallStartsAtOnceAgain() {
+        let primera = Hoja()
+        let segunda = Hoja()
+        _ = turno.empieza(primera, "1")
+        _ = turno.empieza(segunda, "2")
+        _ = turno.cerro(primera)
+        _ = turno.termina(segunda)
+        XCTAssertTrue(turno.empieza(Hoja(), "3").arrancaYa)
     }
 }
