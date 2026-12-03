@@ -31,19 +31,22 @@ public struct UnaHojaALaVez<Hoja: AnyObject, Llamada> {
     private var llamada: Llamada?
     /// Whether the open sheet was shown
     private var mostrada = false
-    /// The shown sheet that was cancelled and has not answered yet (kept alive until then)
-    private var cerrando: Hoja?
+    /// The shown sheet that was cancelled and has not answered yet, with its call: both
+    /// kept alive until then (the call holds the window the sheet hangs from, which the
+    /// controller only holds weakly and may still need while it goes away)
+    private var cerrando: (hoja: Hoja, llamada: Llamada)?
 
     public init() {}
 
-    public var abierta: Bool { hoja != nil }
+    /// For the tests
+    var abierta: Bool { hoja != nil }
 
     public mutating func empieza(_ nueva: Hoja, _ suya: Llamada) -> Comienzo {
         var sustituida: (hoja: Hoja, llamada: Llamada, mostrada: Bool)?
         if let vieja = hoja, let suyaVieja = llamada {
             sustituida = (vieja, suyaVieja, mostrada)
             if mostrada {
-                cerrando = vieja
+                cerrando = (vieja, suyaVieja)
             }
         }
         hoja = nueva
@@ -69,7 +72,7 @@ public struct UnaHojaALaVez<Hoja: AnyObject, Llamada> {
      - Returns: the open sheet, to show now, once; nil if `esta` is not the one closing
      */
     public mutating func cerro(_ esta: Hoja) -> Hoja? {
-        guard let vieja = cerrando, vieja === esta else {
+        guard let vieja = cerrando?.hoja, vieja === esta else {
             return nil
         }
         cerrando = nil

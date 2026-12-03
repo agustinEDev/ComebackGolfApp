@@ -12,7 +12,7 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
   method the web app calls (`entra({ nonce })`, the SHA-256 in lowercase hex of its nonce):
   it asks Apple for the name and the email with that nonce and resolves with the
   authorization code, the identity token and the name when Apple gives it. It rejects with
-  `cancelado` (sheet closed), `nonce_invalido` or `fallo`; one sheet at a time (a new
+  `cancelado` (sheet closed), `nonce_invalido` or `fallo` (with Apple's numeric error code, for Sentry); one sheet at a time (a new
   call replaces the open one, shown once the old one has closed). It
   logs nothing of the person, and Capacitor's logging is off on iOS
   (`ios.loggingBehavior: none`). It is the third plugin the bridge lets through by name. The WebView never
@@ -24,8 +24,8 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
   and the brand icon and launch screen (light and dark). The Android hardening, in Swift:
   `CapacitorHttp`, `CapacitorCookies` and `WebView` replaced on the bridge by plugins that
   reject every call (and the first two off in the configuration); the bridge only listens
-  to the main frame of the site, and only reaches `BarrasDelSistema` and the `Console` log
-  by name (never a class name, from which Capacitor would build a core plugin over a
+  to the main frame of the site, and only reaches `BarrasDelSistema`, `EntrarConApple`
+  (Sign in with Apple, above) and the `Console` log by name (never a class name, from which Capacitor would build a core plugin over a
   blocking one, nor a Cordova call);
   Capacitor's cookie prompts (`window.prompt`, outside the bridge) answered with nothing; app-bound domains (the site and its API), which also let
   the service worker run; no backup of the app data; no App Transport Security exception;

@@ -16,6 +16,7 @@
 		7A3B1E48B1FB938100D5B8BE /* GoogleEnPestanaPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96DE0CF1887EC75C9E05BFF5 /* GoogleEnPestanaPlugin.swift */; };
 		E1A7C0DE5A1F0B2C3D4E5F60 /* EntrarConApplePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1A7C0DE5A1F0B2C3D4E5F61 /* EntrarConApplePlugin.swift */; };
 		E1A7C0DE5A1F0B2C3D4E5F62 /* VentanaDeLaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1A7C0DE5A1F0B2C3D4E5F63 /* VentanaDeLaApp.swift */; };
+		E1A7C0DE5A1F0B2C3D4E5F64 /* SinVentanasDeApple.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1A7C0DE5A1F0B2C3D4E5F65 /* SinVentanasDeApple.swift */; };
 		47D4A5711691F303DAC25F7E /* BarrasDelSistemaPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5FEF5B26832FEB6CF4FC03A /* BarrasDelSistemaPlugin.swift */; };
 		7DE2926D8CB84146C1446CED /* SoloElSitio.swift in Sources */ = {isa = PBXBuildFile; fileRef = B775DB1FF92511B8D73FE722 /* SoloElSitio.swift */; };
 		CDAD974F4A846BD419232853 /* SinCopiaDeSeguridad.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C5106443D4D1750C6DD6534 /* SinCopiaDeSeguridad.swift */; };
@@ -42,6 +43,7 @@
 		96DE0CF1887EC75C9E05BFF5 /* GoogleEnPestanaPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleEnPestanaPlugin.swift; sourceTree = "<group>"; };
 		E1A7C0DE5A1F0B2C3D4E5F61 /* EntrarConApplePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntrarConApplePlugin.swift; sourceTree = "<group>"; };
 		E1A7C0DE5A1F0B2C3D4E5F63 /* VentanaDeLaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VentanaDeLaApp.swift; sourceTree = "<group>"; };
+		E1A7C0DE5A1F0B2C3D4E5F65 /* SinVentanasDeApple.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SinVentanasDeApple.swift; sourceTree = "<group>"; };
 		A5FEF5B26832FEB6CF4FC03A /* BarrasDelSistemaPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarrasDelSistemaPlugin.swift; sourceTree = "<group>"; };
 		B775DB1FF92511B8D73FE722 /* SoloElSitio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoloElSitio.swift; sourceTree = "<group>"; };
 		7C5106443D4D1750C6DD6534 /* SinCopiaDeSeguridad.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SinCopiaDeSeguridad.swift; sourceTree = "<group>"; };
@@ -100,6 +102,7 @@
 				96DE0CF1887EC75C9E05BFF5 /* GoogleEnPestanaPlugin.swift */,
 				E1A7C0DE5A1F0B2C3D4E5F61 /* EntrarConApplePlugin.swift */,
 				E1A7C0DE5A1F0B2C3D4E5F63 /* VentanaDeLaApp.swift */,
+				E1A7C0DE5A1F0B2C3D4E5F65 /* SinVentanasDeApple.swift */,
 				A5FEF5B26832FEB6CF4FC03A /* BarrasDelSistemaPlugin.swift */,
 				B775DB1FF92511B8D73FE722 /* SoloElSitio.swift */,
 				7C5106443D4D1750C6DD6534 /* SinCopiaDeSeguridad.swift */,
@@ -212,6 +215,7 @@
 				7A3B1E48B1FB938100D5B8BE /* GoogleEnPestanaPlugin.swift in Sources */,
 				E1A7C0DE5A1F0B2C3D4E5F60 /* EntrarConApplePlugin.swift in Sources */,
 				E1A7C0DE5A1F0B2C3D4E5F62 /* VentanaDeLaApp.swift in Sources */,
+				E1A7C0DE5A1F0B2C3D4E5F64 /* SinVentanasDeApple.swift in Sources */,
 				47D4A5711691F303DAC25F7E /* BarrasDelSistemaPlugin.swift in Sources */,
 				7DE2926D8CB84146C1446CED /* SoloElSitio.swift in Sources */,
 				CDAD974F4A846BD419232853 /* SinCopiaDeSeguridad.swift in Sources */,

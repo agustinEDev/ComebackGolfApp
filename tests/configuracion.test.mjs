@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const raiz = fileURLToPath(new URL('..', import.meta.url));
@@ -712,7 +712,16 @@ test('iOS: the Apple sheet takes the web contract, and nothing of the person is 
   // never Apple's error
   const rechazos = [...plugin.matchAll(/call\.reject\(([^\n]*)\)/g)];
   assert.equal(rechazos.length, 1);
-  assert.equal(rechazos[0][1], 'mensaje(fallo), fallo.rawValue');
+  assert.equal(rechazos[0][1], 'mensaje(fallo), fallo.rawValue, nil, datos');
+  // Apple's numeric error code goes with a `fallo`, for Sentry; nothing of the person
+  assert.match(
+    plugin,
+    /let datos = EntradaConApple\.datosDelFallo\(dominio: nsError\.domain, codigo: nsError\.code\)/,
+  );
+  assert.match(
+    plugin,
+    /EntrarConApplePlugin\.rechaza\(call, fallo, datos: datos\)/,
+  );
   const casos = [...reglas.matchAll(/^\s*case (\w+)/gm)].map((m) => m[1]);
   const mensajes = plugin.slice(plugin.indexOf('static func mensaje('));
   assert.match(mensajes, /switch fallo \{/);
@@ -734,7 +743,7 @@ test('iOS: the Apple sheet takes the web contract, and nothing of the person is 
   assert.match(reglas, /static let autorizacion = "\/auth"/);
   assert.match(
     plugin,
-    /guard EntradaConApple\.esLaAutorizacionDeApple\(navigationAction\.request\.url\) else \{\s*return nil\s*\}(?:\s*\/\/[^\n]*)*\s*DispatchQueue\.main\.async \{ \[weak self\] in\s*self\?\.avisaALaPaginaDeQueVolvio\(\)\s*\}\s*return true/,
+    /guard EntradaConApple\.esLaAutorizacionDeApple\(navigationAction\.request\.url\) else \{\s*return nil\s*\}(?:\s*\/\/[^\n]*)*\s*if EntradaConApple\.avisaALaPagina\(destinoPrincipal: navigationAction\.targetFrame\?\.isMainFrame\) \{\s*DispatchQueue\.main\.async \{ \[weak self\] in\s*self\?\.avisaALaPaginaDeQueVolvio\(\)\s*\}\s*\}\s*return true/,
   );
   assert.match(reglas, /static let apple = "appleid\.apple\.com"/);
   assert.doesNotMatch(plugin, /UIApplication\.shared\.open/);
@@ -747,24 +756,62 @@ test('iOS: the plugins find the app window and tell the page the same way', () =
   assert.match(comun, /extension CAPPlugin \{/);
   assert.match(comun, /bridge\?\.webView\?\.window/);
   assert.match(comun, /UIWindowScene/);
-  assert.match(comun, /window\.dispatchEvent\(new Event\('focus'\)\)/);
+  assert.match(
+    comun,
+    /bridge\?\.webView\?\.evaluateJavaScript\(AvisoALaPagina\.deQueVolvio\)/,
+  );
+  // The event the web listens to, written once, in the Swift rules
+  assert.match(
+    lee(`${REGLAS}/AvisoALaPagina.swift`),
+    /static let deQueVolvio = "window\.dispatchEvent\(new Event\('focus'\)\)"/,
+  );
+  for (const fichero of readdirSync(`${raiz}${IOS}`).filter((f) =>
+    f.endsWith('.swift'),
+  )) {
+    assert.doesNotMatch(lee(`${IOS}/${fichero}`), /dispatchEvent/, fichero);
+  }
   assert.match(proyecto, /\/\* VentanaDeLaApp\.swift in Sources \*\/,/);
   for (const plugin of ['GoogleEnPestanaPlugin', 'EntrarConApplePlugin']) {
     const codigo = lee(`${IOS}/${plugin}.swift`);
     assert.match(codigo, /ventanaDeLaApp\(\)/, plugin);
     assert.match(codigo, /avisaALaPaginaDeQueVolvio\(\)/, plugin);
-    assert.doesNotMatch(codigo, /func ventanaDeLaApp|UIWindowScene/, plugin);
+    assert.doesNotMatch(
+      codigo,
+      /func ventanaDeLaApp|UIWindowScene|func avisaDeQueVolvio/,
+      plugin,
+    );
   }
 });
 
 test("iOS: a new window to Apple's sign-in is refused, not sent to Safari, and the page told", () => {
   // `window.open` reaches the UI delegate, not the navigation policy: Capacitor's
-  // would open the address in Safari
-  const proxy = lee(`${IOS}/SinPreguntasDeCapacitor.swift`);
+  // would open the address in Safari. Its own front, before the cookie prompts one
+  const delante = lee(`${IOS}/SinVentanasDeApple.swift`);
   assert.match(
-    proxy,
-    /createWebViewWith configuration: WKWebViewConfiguration,[\s\S]*?if EntradaConApple\.esLaAutorizacionDeApple\(navigationAction\.request\.url\) \{(?:\s*\/\/[^\n]*)*\s*DispatchQueue\.main\.async \{ \[weak webView\] in\s*webView\?\.evaluateJavaScript\("window\.dispatchEvent\(new Event\('focus'\)\)"\)\s*\}\s*return nil\s*\}\s*return destino\?\.webView\?\(/,
+    delante,
+    /createWebViewWith configuration: WKWebViewConfiguration,[\s\S]*?if EntradaConApple\.esLaAutorizacionDeApple\(navigationAction\.request\.url\) \{(?:\s*\/\/[^\n]*)*\s*DispatchQueue\.main\.async \{ \[weak webView\] in\s*webView\?\.evaluateJavaScript\(AvisoALaPagina\.deQueVolvio\)\s*\}\s*return nil\s*\}\s*return destino\?\.webView\?\(/,
   );
+  // Everything else reaches the cookie prompts front, and through it Capacitor's
+  assert.match(
+    delante,
+    /override func forwardingTarget\(for selector: Selector!\) -> Any\? \{\s*if let destino, destino\.responds\(to: selector\) \{\s*return destino\s*\}/,
+  );
+  assert.match(
+    delante,
+    /override func responds\(to selector: Selector!\) -> Bool \{\s*return super\.responds\(to: selector\) \|\| \(destino\?\.responds\(to: selector\) \?\? false\)/,
+  );
+  assert.match(proyecto, /\/\* SinVentanasDeApple\.swift in Sources \*\/,/);
+  assert.doesNotMatch(
+    lee(`${IOS}/SinPreguntasDeCapacitor.swift`),
+    /Apple|createWebViewWith/,
+  );
+  // In front of the cookie prompts one, which stays in front of Capacitor's
+  const vista = lee(`${IOS}/MainViewController.swift`);
+  assert.match(
+    vista,
+    /let sinVentanas = SinVentanasDeApple\(destino: sinPreguntas\)\s*sinVentanasDeApple = sinVentanas\s*webView\?\.uiDelegate = sinVentanas/,
+  );
+  assert.match(vista, /private var sinVentanasDeApple: SinVentanasDeApple\?/);
 });
 
 test('iOS: Capacitor logs nothing, so no plugin result reaches the console', () => {
@@ -964,7 +1011,7 @@ test('iOS: the plugin that opens Google has the Android name and adds no method'
   assert.match(plugin, /abre\(url, ida\)\s*return true/);
   assert.match(
     plugin,
-    /guard nueva\.start\(\) else \{\s*avisaDeQueVolvio\(\)\s*return\s*\}/,
+    /guard nueva\.start\(\) else \{\s*avisaALaPaginaDeQueVolvio\(\)\s*return\s*\}/,
   );
   // Only a main-frame navigation that the main frame of the site started
   assert.match(plugin, /IdaAGoogle\.laPideElSitio\(/);
@@ -1115,7 +1162,7 @@ test('iOS: the cookie prompts of Capacitor never reach its cookie manager', () =
     );
     assert.match(
       vista,
-      /SinPreguntasDeCapacitor\(destino: manejador\)[\s\S]*?webView\?\.uiDelegate = sinPreguntas/,
+      /SinPreguntasDeCapacitor\(destino: manejador\)[\s\S]*?SinVentanasDeApple\(destino: sinPreguntas\)[\s\S]*?webView\?\.uiDelegate = sinVentanas/,
     );
     const proxy = lee(`${IOS}/SinPreguntasDeCapacitor.swift`);
     // Capacitor's own prompts are answered with nothing; the rest goes to Capacitor

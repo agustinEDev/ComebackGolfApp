@@ -56,6 +56,26 @@ public enum EntradaConApple {
     }
 
     /**
+     What goes with a failure for the web app to report (Sentry): Apple's numeric error
+     code, and only for an Apple error. Nothing of the person.
+
+     - Returns: `["codigo": n]`, or nil for an error that is not Apple's
+     */
+    public static func datosDelFallo(dominio: String, codigo: Int) -> [String: Any]? {
+        return dominio == dominioDelError ? ["codigo": codigo] : nil
+    }
+
+    /**
+     Whether a cancelled navigation to Apple's sign-in is told to the page: when it was
+     the page itself going there (the main frame, or a new window), not an iframe.
+
+     - Parameter destinoPrincipal: `navigationAction.targetFrame?.isMainFrame` (nil: a new window)
+     */
+    public static func avisaALaPagina(destinoPrincipal: Bool?) -> Bool {
+        return destinoPrincipal != false
+    }
+
+    /**
      What the promise resolves with: the authorization code and the identity token as
      text, and the name only when Apple gives it (the first time, and only what the
      person did not delete).

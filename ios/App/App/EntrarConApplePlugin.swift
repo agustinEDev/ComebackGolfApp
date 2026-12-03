@@ -123,9 +123,10 @@ public class EntrarConApplePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationC
     public func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
         let nsError = error as NSError
         let fallo = EntradaConApple.falloDe(dominio: nsError.domain, codigo: nsError.code)
+        let datos = EntradaConApple.datosDelFallo(dominio: nsError.domain, codigo: nsError.code)
         DispatchQueue.main.async { [weak self] in
             self?.responde(controller) { call in
-                EntrarConApplePlugin.rechaza(call, fallo)
+                EntrarConApplePlugin.rechaza(call, fallo, datos: datos)
             }
         }
     }
@@ -140,9 +141,10 @@ public class EntrarConApplePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationC
         }
     }
 
-    /// The only rejection: a fixed message and the code the web app reads
-    private static func rechaza(_ call: CAPPluginCall, _ fallo: EntradaConApple.Fallo) {
-        call.reject(mensaje(fallo), fallo.rawValue)
+    /// The only rejection: a fixed message, the code the web app reads and, for an Apple
+    /// error, its numeric code (`datos`, for Sentry)
+    private static func rechaza(_ call: CAPPluginCall, _ fallo: EntradaConApple.Fallo, datos: [String: Any]? = nil) {
+        call.reject(mensaje(fallo), fallo.rawValue, nil, datos)
     }
 
     private static func mensaje(_ fallo: EntradaConApple.Fallo) -> String {
@@ -159,9 +161,12 @@ public class EntrarConApplePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationC
         guard EntradaConApple.esLaAutorizacionDeApple(navigationAction.request.url) else {
             return nil
         }
-        // The page that went there is still the one shown: it is told the user is back
-        DispatchQueue.main.async { [weak self] in
-            self?.avisaALaPaginaDeQueVolvio()
+        // The page that went there is still the one shown: it is told the user is back.
+        // Not for an iframe: the page itself did not go anywhere
+        if EntradaConApple.avisaALaPagina(destinoPrincipal: navigationAction.targetFrame?.isMainFrame) {
+            DispatchQueue.main.async { [weak self] in
+                self?.avisaALaPaginaDeQueVolvio()
+            }
         }
         return true
     }

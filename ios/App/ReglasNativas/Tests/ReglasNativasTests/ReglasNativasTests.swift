@@ -375,6 +375,27 @@ final class EntradaConAppleTests: XCTestCase {
         }
     }
 
+    func testAFailureCarriesApplesNumericCodeAndNothingElse() {
+        for codigo in [1000, 1001, 1004, 1006] {
+            let datos = EntradaConApple.datosDelFallo(dominio: ASAuthorizationError.errorDomain, codigo: codigo)
+            XCTAssertEqual(datos?.count, 1)
+            XCTAssertEqual(datos?["codigo"] as? Int, codigo)
+        }
+        // Not Apple's: no code (it could be anything)
+        XCTAssertNil(EntradaConApple.datosDelFallo(dominio: NSURLErrorDomain, codigo: 1000))
+        XCTAssertNil(EntradaConApple.datosDelFallo(dominio: "", codigo: 1000))
+    }
+
+    func testThePageIsToldOnlyForTheMainFrameOrANewWindow() {
+        XCTAssertTrue(EntradaConApple.avisaALaPagina(destinoPrincipal: true))
+        XCTAssertTrue(EntradaConApple.avisaALaPagina(destinoPrincipal: nil))
+        XCTAssertFalse(EntradaConApple.avisaALaPagina(destinoPrincipal: false))
+    }
+
+    func testTheEventThePageListensTo() {
+        XCTAssertEqual(AvisoALaPagina.deQueVolvio, "window.dispatchEvent(new Event('focus'))")
+    }
+
     func testTheCodesTheWebAppReads() {
         XCTAssertEqual(EntradaConApple.Fallo.nonceInvalido.rawValue, "nonce_invalido")
         XCTAssertEqual(EntradaConApple.Fallo.fallo.rawValue, "fallo")
@@ -541,6 +562,24 @@ final class UnaHojaALaVezTests: XCTestCase {
         XCTAssertEqual(comienzo.sustituida?.mostrada, true)
         XCTAssertFalse(comienzo.arrancaYa)
         XCTAssertNotNil(turno.cerro(segunda))
+    }
+
+    private final class Ancla {}
+
+    func testTheCancelledSheetsCallAndAnchorLiveUntilItCloses() {
+        var conAncla = UnaHojaALaVez<Hoja, Ancla>()
+        let vieja = Hoja()
+        weak var anclaVieja: Ancla?
+        do {
+            let ancla = Ancla()
+            anclaVieja = ancla
+            _ = conAncla.empieza(vieja, ancla)
+        }
+        _ = conAncla.empieza(Hoja(), Ancla())
+        // The sheet being cancelled may still need where it hangs from
+        XCTAssertNotNil(anclaVieja)
+        _ = conAncla.cerro(vieja)
+        XCTAssertNil(anclaVieja)
     }
 
     func testOnceTheOldOneClosedANewCallStartsAtOnceAgain() {

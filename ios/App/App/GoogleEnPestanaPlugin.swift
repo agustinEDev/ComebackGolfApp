@@ -77,7 +77,7 @@ public class GoogleEnPestanaPlugin: CAPPlugin, CAPBridgedPlugin {
             }
         }
         guard let ventana = ventanaDeLaApp() else {
-            avisaDeQueVolvio()
+            avisaALaPaginaDeQueVolvio()
             return
         }
         let ancla = Ancla(ventana)
@@ -87,7 +87,7 @@ public class GoogleEnPestanaPlugin: CAPPlugin, CAPBridgedPlugin {
         // Android. iOS first asks whether the app may use comebackgolf.com to sign in
         nueva.prefersEphemeralWebBrowserSession = false
         guard nueva.start() else {
-            avisaDeQueVolvio()
+            avisaALaPaginaDeQueVolvio()
             return
         }
         sesion = nueva
@@ -99,26 +99,18 @@ public class GoogleEnPestanaPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         sesion = nil
         ancla = nil
+        // Cancelled, or a return that is not this trip's: the page that sent the user to
+        // Google is still there under the sheet, and is told with the event it listens to
         guard
             let vuelta,
             SalidaAGoogle.sigueViva(desde: salida, ahora: Date()),
             let direccion = VueltaDeGoogle.direccion(de: vuelta, para: ida),
             let webView = bridge?.webView
         else {
-            avisaDeQueVolvio()
+            avisaALaPaginaDeQueVolvio()
             return
         }
         webView.load(URLRequest(url: direccion))
-    }
-
-    /**
-     Cancelled, or a return that is not this trip's: the page that sent the user to
-     Google is still there, with its button disabled until it sees the page again
-     (web `useVueltaSinEntrar`). The sheet does not hide the page, so it is told
-     with the event it also listens to.
-     */
-    private func avisaDeQueVolvio() {
-        avisaALaPaginaDeQueVolvio()
     }
 }
 

@@ -41,7 +41,9 @@ const respuesta = await Capacitor.Plugins.EntrarConApple.entra({
   | `fallo`          | Anything else: Apple failed, no window, no code or token, or a sheet replaced by a newer call |
 
   The web app treats `cancelado` as no error (`esCancelacionDeApple`) and the rest as a
-  generic failure.
+  generic failure. A rejection caused by an Apple error also carries its numeric code
+  in `error.data` (`{ codigo: 1000 }`, `ASAuthorizationError`), so the web can send it
+  to Sentry; nothing of the person goes with it.
 
 - **Why the identity token too**: the web app sends it with the code to
   `POST /api/v1/auth/apple/native`. The API checks the nonce on the `id_token` it gets
@@ -79,10 +81,12 @@ and run with `swift test` on the Mac.
 
 The same plugin cancels any navigation of the WebView to Apple's sign-in, `/auth` and
 anything under it on `appleid.apple.com`, in any frame, so Capacitor never sends it to
-Safari, and tells the page it is back (a `focus` event, as Google's plugin does). A
-`window.open` to it is refused too, and the page told the same way
-(`SinPreguntasDeCapacitor`, which stands in front of Capacitor's UI delegate; any other
-new window goes to Capacitor as before). Any other page of `appleid.apple.com` (the
+Safari. When it was the page itself going there (the main frame, or a new window; not
+an iframe), the page is told it is back (a `focus` event, as Google's plugin does; the
+script is `AvisoALaPagina.deQueVolvio` in the Swift rules). A `window.open` to it is
+refused too, and the page told the same way (`SinVentanasDeApple`, the UI delegate in
+front of `SinPreguntasDeCapacitor` and Capacitor's; any other new window goes on as
+before). Any other page of `appleid.apple.com` (the
 account pages, such as `/account/manage`) keeps Capacitor's default: Safari. The web app never goes there inside the
 iOS app; this is defence in depth. Google's sign-in is not
 affected: it runs in an `ASWebAuthenticationSession`, outside the WebView
@@ -111,6 +115,9 @@ first time Xcode signs with the team and provisioning updates allowed.
    per link; this is the reminder to use it.
 4. **The API** must accept the native flow: `POST /api/v1/auth/apple/native`, with
    `client_id` and `aud` = the bundle id `com.comebackgolf.app` (`APPLE_BUNDLE_ID`).
+   When it checks the nonce on the identity token the plugin returns (because the
+   exchanged one has none), it must also require: a valid signature and issuer, the same
+   `aud` (the bundle id), the same `sub` as the exchanged token, and a recent `iat`.
    And **the web** released with `appleSignIn.js` (it already calls this plugin).
 
 ## Trying it on the iPhone
@@ -135,7 +142,9 @@ What to try:
 - an iPhone with **no Apple Account** signed in: close the system's prompt to sign in
   (it may come back as error 1000, `unknown`, which stays `fallo`: the web shows its
   generic error);
-- **double tap** the button: one sheet, and the button usable afterwards;
+- **double tap** the button: one sheet, and the button usable afterwards. **Release
+  blocker**: the replacement of a sheet cannot be tested without a device; if a double
+  tap leaves no sheet, two sheets or a dead button, the app is not released;
 - send the app to the **background** with the sheet open (fetch a code in another app)
   and come back: the sheet must still be there and work;
 - on the first test, check in the API whether the **exchanged `id_token` carries the

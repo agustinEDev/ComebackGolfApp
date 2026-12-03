@@ -1,4 +1,5 @@
 import Capacitor
+import ReglasNativas
 import UIKit
 
 /// What the plugins that show a system sheet over the app share
@@ -19,6 +20,6 @@ extension CAPPlugin {
      `useVueltaSinEntrar`), and listens to this event too.
      */
     func avisaALaPaginaDeQueVolvio() {
-        bridge?.webView?.evaluateJavaScript("window.dispatchEvent(new Event('focus'))")
+        bridge?.webView?.evaluateJavaScript(AvisoALaPagina.deQueVolvio)
     }
 }
