@@ -13,12 +13,13 @@
 
         <!-- Exported because it is the launcher activity: Android requires it for an
              activity with an intent filter, and the launcher could not open the app
-             otherwise. From an Intent the activity takes one thing only: the return
-             from Google's sign-in (the App Link below), which VueltaDeGoogle checks
-             and rebuilds before the WebView loads it, and only while the app is
-             waiting for one (SalidaAGoogle). Any app can send that Intent; nothing
-             in it is trusted, and its extras are dropped. Revisit this, and web
-             ADR-014, if the activity ever takes anything else. -->
+             otherwise. From an Intent the activity takes two things only: the
+             returns from Google's and Apple's sign-in (the App Links below), which
+             VueltaDeGoogle and VueltaDeApple check and rebuild before the WebView
+             loads them, and only while the app is waiting for one (SalidaAGoogle,
+             SalidaAApple). Any app can send those Intents; nothing in them is
+             trusted, and their extras are dropped. Revisit this, and web ADR-014
+             and ADR-016, if the activity ever takes anything else. -->
         <!-- nosemgrep: java.android.security.exported_activity.exported_activity -->
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
@@ -47,6 +48,20 @@
                     android:path="/auth/google/app-callback" />
             </intent-filter>
 
+            <!-- The return from Apple's sign-in, which the API sends here with its
+                 ticket (web ADR-016). Also the app's own address: the web's
+                 /auth/apple/callback stays in the browser. Verified against the same
+                 assetlinks.json -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="www.comebackgolf.com"
+                    android:path="/auth/apple/app-callback" />
+            </intent-filter>
+
         </activity>
 
         <provider
@@ -60,8 +75,8 @@
         </provider>
     </application>
 
-    <!-- To find the browser that shows Custom Tabs, so Google's sign-in is sent to
-         it by name and not to whoever answers (GoogleEnPestanaPlugin). Since
+    <!-- To find the browser that shows Custom Tabs, so Google's and Apple's sign-in
+         are sent to it by name and not to whoever answers (PestanaDelNavegador). Since
          Android 11 an app only sees the others it declares here -->
     <queries>
         <intent>

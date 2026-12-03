@@ -235,32 +235,36 @@ const filtros = [
   ...manifiesto.matchAll(/<intent-filter([^>]*)>([\s\S]*?)<\/intent-filter>/g),
 ].map((m) => ({ atributos: m[1], cuerpo: m[2] }));
 
-test('the app claims the return from Google, verified, and nothing else of the site', () => {
+test('the app claims the returns from Google and Apple, verified, and nothing else of the site', () => {
   const deVer = filtros.filter((f) =>
     f.cuerpo.includes('android.intent.action.VIEW'),
   );
-  // One App Link: every other address of the site stays in the browser
-  assert.equal(deVer.length, 1);
-  const [vuelta] = deVer;
-  assert.match(vuelta.atributos, /android:autoVerify="true"/);
-  for (const categoria of ['DEFAULT', 'BROWSABLE']) {
-    assert.match(
-      vuelta.cuerpo,
-      new RegExp(`android.intent.category.${categoria}"`),
+  // One App Link per provider: every other address of the site stays in the browser
+  assert.equal(deVer.length, 2);
+  const rutas = [];
+  for (const vuelta of deVer) {
+    assert.match(vuelta.atributos, /android:autoVerify="true"/);
+    for (const categoria of ['DEFAULT', 'BROWSABLE']) {
+      assert.match(
+        vuelta.cuerpo,
+        new RegExp(`android.intent.category.${categoria}"`),
+      );
+    }
+    const datos = [...vuelta.cuerpo.matchAll(/<data\b([^>]*)\/>/g)].map((m) =>
+      Object.fromEntries(
+        [...m[1].matchAll(/android:(\w+)="([^"]*)"/g)].map((a) => [a[1], a[2]]),
+      ),
     );
+    // An exact path: `pathPrefix` or `pathPattern` would claim more than the return
+    assert.equal(datos.length, 1);
+    assert.deepEqual(Object.keys(datos[0]).sort(), ['host', 'path', 'scheme']);
+    assert.equal(datos[0].scheme, 'https');
+    assert.equal(datos[0].host, new URL(config.server.url).host);
+    rutas.push(datos[0].path);
   }
-  const datos = [...vuelta.cuerpo.matchAll(/<data\b([^>]*)\/>/g)].map((m) =>
-    Object.fromEntries(
-      [...m[1].matchAll(/android:(\w+)="([^"]*)"/g)].map((a) => [a[1], a[2]]),
-    ),
-  );
-  // An exact path: `pathPrefix` or `pathPattern` would claim more than the return
-  assert.deepEqual(datos, [
-    {
-      scheme: 'https',
-      host: new URL(config.server.url).host,
-      path: '/auth/google/app-callback',
-    },
+  assert.deepEqual(rutas, [
+    '/auth/google/app-callback',
+    '/auth/apple/app-callback',
   ]);
 });
 
@@ -268,6 +272,7 @@ test('the app does not claim the return address of the web', () => {
   // Android hands a claimed address to the app for everyone: also for whoever signs
   // in from the browser on a phone with the app, whose state the app does not have
   assert.doesNotMatch(manifiesto, /"\/auth\/google\/callback"/);
+  assert.doesNotMatch(manifiesto, /"\/auth\/apple\/callback"/);
   assert.doesNotMatch(
     manifiesto,
     /android:(pathPrefix|pathPattern|pathAdvancedPattern|pathSuffix)=/,
@@ -282,6 +287,52 @@ test('the claimed path is the one the activity accepts', () => {
   assert.match(
     lee(`${PAQUETE}/MainActivity.java`),
     /VueltaDeGoogle\.de\(intent, bridge\.getServerUrl\(\)\)/,
+  );
+  const deApple = lee(`${PAQUETE}/VueltaDeApple.java`);
+  assert.match(deApple, /RUTA = "\/auth\/apple\/app-callback";/);
+  assert.doesNotMatch(deApple, /comebackgolf\.com/);
+  assert.match(
+    lee(`${PAQUETE}/MainActivity.java`),
+    /VueltaDeApple\.de\(intent, bridge\.getServerUrl\(\)\)/,
+  );
+  // Both go through the same check of the site, the path and the scheme
+  for (const clase of ['VueltaDeGoogle', 'VueltaDeApple']) {
+    assert.match(
+      lee(`${PAQUETE}/${clase}.java`),
+      /VueltaAlSitio\.deLaRuta\(intent, servidor, RUTA\)/,
+      clase,
+    );
+  }
+});
+
+test("Apple's return takes only ticket, state and error, each in the API's form", () => {
+  const vuelta = lee(`${PAQUETE}/VueltaDeApple.java`);
+  const formas = Object.fromEntries(
+    [
+      ...vuelta.matchAll(/FORMAS\.put\("(\w+)", Pattern\.compile\((.+)\)\);/g),
+    ].map((m) => [m[1], m[2]]),
+  );
+  assert.deepEqual(Object.keys(formas).sort(), ['error', 'state', 'ticket']);
+  // Bounded, and of an alphabet that needs no escaping in the page
+  assert.equal(formas.ticket, '"[A-Za-z0-9._-]{1," + LARGO_DEL_TICKET + "}"');
+  assert.equal(formas.error, '"[a-z_]{1," + LARGO_DEL_ERROR + "}"');
+  assert.equal(formas.state, '"(login|link):[0-9a-f]{32}\\\\.app"');
+  // The API's own limits
+  assert.match(vuelta, /LARGO_DEL_TICKET = 2100;/);
+  assert.match(vuelta, /LARGO_DEL_ERROR = 64;/);
+  // Exactly one of ticket and error, and the query written again by the app
+  assert.match(
+    vuelta,
+    /valores\.containsKey\("ticket"\) == valores\.containsKey\("error"\)/,
+  );
+  assert.match(
+    vuelta,
+    /limpia\.appendQueryParameter\(clave, valores\.get\(clave\)\)/,
+  );
+  // A return of Apple only spends Apple's wait
+  assert.match(
+    lee(`${PAQUETE}/MainActivity.java`),
+    /deApple != null && SalidaAApple\.gasta\(this, Uri\.parse\(deApple\)\.getQueryParameter\("state"\)\)/,
   );
 });
 
@@ -309,7 +360,11 @@ test('the plugin that opens Google adds no method JavaScript can call', () => {
 test('Google is sent to a browser by name, and a return is only taken while one is expected', () => {
   const plugin = lee(`${PAQUETE}/GoogleEnPestanaPlugin.java`);
   // An open Intent could be answered, on old Androids, by any app claiming the address
-  assert.match(plugin, /pestana\.intent\.setPackage\(navegador\);/);
+  assert.match(
+    lee(`${PAQUETE}/PestanaDelNavegador.java`),
+    /pestana\.intent\.setPackage\(navegador\);/,
+  );
+  assert.match(plugin, /PestanaDelNavegador\.abre\(getActivity\(\), url\)/);
   assert.match(
     plugin,
     /SalidaAGoogle\.apunta\(getContext\(\), url\.getQueryParameter\("state"\)\);/,
@@ -318,6 +373,47 @@ test('Google is sent to a browser by name, and a return is only taken while one 
     lee(`${PAQUETE}/MainActivity.java`),
     /vuelta != null && SalidaAGoogle\.gasta\(this, Uri\.parse\(vuelta\)\.getQueryParameter\("state"\)\)/,
   );
+});
+
+test("Apple's sign-in opens in a Custom Tab and never in the WebView", () => {
+  const plugin = lee(`${PAQUETE}/AppleEnPestanaPlugin.java`);
+  assert.match(plugin, /@CapacitorPlugin\(name = "AppleEnPestana"\)/);
+  // No method of its own, as Google's: nothing JavaScript can call
+  assert.deepEqual(metodos(plugin), []);
+  assert.doesNotMatch(
+    plugin,
+    /PluginCall|@PluginMethod|notifyListeners|@Permission|permissions\s*=/,
+  );
+  // Apple's authorization as the web app writes it, over https, in a named browser
+  assert.match(plugin, /APPLE = "appleid\.apple\.com";/);
+  assert.match(plugin, /AUTORIZACION = "\/auth\/authorize";/);
+  assert.match(plugin, /ENTRADA = "\/auth";/);
+  assert.match(plugin, /PestanaDelNavegador\.abre\(getActivity\(\), url\)/);
+  assert.match(
+    plugin,
+    /SalidaAApple\.apunta\(getContext\(\), url\.getQueryParameter\("state"\)\);/,
+  );
+  // Every address of Apple's sign-in is taken: never handed back to Capacitor,
+  // which could load it in the WebView
+  const metodo = plugin.slice(
+    plugin.indexOf('public Boolean shouldOverrideLoad'),
+    plugin.indexOf(
+      '\n    }\n',
+      plugin.indexOf('public Boolean shouldOverrideLoad'),
+    ) + 7,
+  );
+  assert.equal([...metodo.matchAll(/return null;/g)].length, 1);
+  assert.match(metodo, /if \(!esLaEntradaDeApple\(url\)\) \{\s*return null;/);
+  assert.match(metodo, /\}\s*return true;\s*\}\s*$/);
+  assert.doesNotMatch(metodo, /return false/);
+  // And nothing in the configuration lets the WebView navigate there
+  assert.equal(config.server.allowNavigation, undefined);
+  // Registered before the bridge starts, like Google's
+  const actividad = lee(`${PAQUETE}/MainActivity.java`);
+  const registro = actividad.indexOf(
+    'registerPlugin(AppleEnPestanaPlugin.class)',
+  );
+  assert.ok(registro > -1 && registro < actividad.indexOf('super.onCreate'));
 });
 
 test('the app only looks for the browsers that show Custom Tabs', () => {
@@ -387,6 +483,12 @@ test('the system bars plugin is the only one of ours with methods, and takes one
   );
   assert.ok(registro > -1 && registro < actividad.indexOf('super.onCreate'));
   assert.deepEqual(metodos(lee(`${PAQUETE}/GoogleEnPestanaPlugin.java`)), []);
+  // Every other plugin of ours: none with a method
+  const conMetodos = readdirSync(`${raiz}${PAQUETE}`)
+    .filter((f) => f.endsWith('.java'))
+    .filter((f) => metodos(lee(`${PAQUETE}/${f}`)).length > 0)
+    .filter((f) => !f.startsWith('Blocked'));
+  assert.deepEqual(conMetodos, ['BarrasDelSistemaPlugin.java']);
 });
 
 // The release bundle is signed with the upload key, and nothing of it lives in
@@ -1051,7 +1153,7 @@ test('iOS: the session stops only at the returns of the site that Android knows'
     /static let vida: TimeInterval = 10 \* 60/,
   );
   assert.match(
-    lee(`${PAQUETE}/SalidaAGoogle.java`),
+    lee(`${PAQUETE}/NotaDeSalida.java`),
     /VIDA_MS = 10 \* 60 \* 1000L;/,
   );
 });
