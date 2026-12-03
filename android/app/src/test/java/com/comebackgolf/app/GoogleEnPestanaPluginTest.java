@@ -2,6 +2,7 @@ package com.comebackgolf.app;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
@@ -259,6 +260,10 @@ public class GoogleEnPestanaPluginTest {
         assertFalse(abierto.hasExtra("android.support.customtabs.extra.SESSION"));
         assertNull(shadowOf(actividad).getNextStartedActivity());
         assertTrue(seEsperaUnaVuelta());
+        assertNotEquals(
+            PestanaDelNavegador.DE_QUE_VOLVIO,
+            shadowOf(actividad.getBridge().getWebView()).getLastEvaluatedJavascript()
+        );
     }
 
     @Test
@@ -271,6 +276,11 @@ public class GoogleEnPestanaPluginTest {
         assertEquals(Boolean.TRUE, plugin.shouldOverrideLoad(Uri.parse(GOOGLE)));
 
         assertFalse(actividad.isFinishing());
-        assertTrue(seEsperaUnaVuelta());
+        // Nothing opened: no return is expected, and the page is told it is back
+        assertFalse(seEsperaUnaVuelta());
+        assertEquals(
+            PestanaDelNavegador.DE_QUE_VOLVIO,
+            shadowOf(actividad.getBridge().getWebView()).getLastEvaluatedJavascript()
+        );
     }
 }

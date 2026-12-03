@@ -91,7 +91,7 @@ public class MainActivity extends BridgeActivity {
             return;
         }
         String deApple = VueltaDeApple.de(intent, bridge.getServerUrl());
-        if (deApple != null && SalidaAApple.gasta(this, Uri.parse(deApple).getQueryParameter("state"))) {
+        if (deApple != null && SalidaAApple.dejaPasar(this, Uri.parse(deApple).getQueryParameter("state"))) {
             bridge.getWebView().loadUrl(deApple);
         }
     }

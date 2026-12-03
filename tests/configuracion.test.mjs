@@ -324,7 +324,7 @@ test("Apple's return takes only ticket, state and error, each in the API's form"
   // is TOPE_DEL_ERROR of infrastructure/api/v1/apple_callback_routes.py
   assert.match(vuelta, /LARGO_DEL_TICKET = 2100;/);
   assert.match(vuelta, /LARGO_DEL_ERROR = 64;/);
-  // A ticket only with its state: a stateless return spends any awaited Apple trip
+  // A ticket only with its state: a stateless return gets in while Apple is awaited
   assert.match(
     vuelta,
     /valores\.containsKey\("ticket"\) && !valores\.containsKey\("state"\)/,
@@ -341,7 +341,7 @@ test("Apple's return takes only ticket, state and error, each in the API's form"
   // A return of Apple only spends Apple's wait
   assert.match(
     lee(`${PAQUETE}/MainActivity.java`),
-    /deApple != null && SalidaAApple\.gasta\(this, Uri\.parse\(deApple\)\.getQueryParameter\("state"\)\)/,
+    /deApple != null && SalidaAApple\.dejaPasar\(this, Uri\.parse\(deApple\)\.getQueryParameter\("state"\)\)/,
   );
 });
 
@@ -384,10 +384,23 @@ test('Google is sent to a browser by name, and a return is only taken while one 
   for (const clase of ['GoogleEnPestanaPlugin', 'AppleEnPestanaPlugin']) {
     assert.match(
       lee(`${PAQUETE}/${clase}.java`),
-      /PestanaDelNavegador\.enElNavegador\(getActivity\(\), url\);/,
+      /!PestanaDelNavegador\.abre\(getActivity\(\), url\) && !PestanaDelNavegador\.enElNavegador\(getActivity\(\), url\)/,
+      clase,
+    );
+    // Nothing opened: the page is told it is back, never Capacitor's chooser
+    assert.match(
+      lee(`${PAQUETE}/${clase}.java`),
+      /getBridge\(\)\.getWebView\(\)\.evaluateJavascript\(PestanaDelNavegador\.DE_QUE_VOLVIO, null\);/,
       clase,
     );
   }
+  // The page is told the same way as on iOS
+  assert.equal(
+    pestana.match(/DE_QUE_VOLVIO = "([^"]+)";/)[1],
+    lee(
+      `ios/App/ReglasNativas/Sources/ReglasNativas/AvisoALaPagina.swift`,
+    ).match(/static let deQueVolvio = "([^"]+)"/)[1],
+  );
   assert.match(
     plugin,
     /SalidaAGoogle\.apunta\(getContext\(\), url\.getQueryParameter\("state"\)\);/,

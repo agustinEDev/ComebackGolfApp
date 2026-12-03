@@ -25,6 +25,13 @@ final class PestanaDelNavegador {
         "com.brave.browser"
     );
 
+    /**
+     * Tells the page it is back, as when the person returns from the tab: the web's
+     * buttons wait for it to work again (`useVueltaSinEntrar`). The script of the iOS
+     * app (`AvisoALaPagina.deQueVolvio`)
+     */
+    static final String DE_QUE_VOLVIO = "window.dispatchEvent(new Event('focus'))";
+
     private PestanaDelNavegador() {}
 
     /**
@@ -59,16 +66,20 @@ final class PestanaDelNavegador {
      * default one (Android 11 and later): with none set, Android would show a chooser
      * that lists any app claiming the provider's address, so nothing opens instead.
      * Older Androids have no way to ask for that: a chooser, as Capacitor would show.
+     *
+     * @return true if something was opened
      */
-    static void enElNavegador(Activity actividad, Uri url) {
+    static boolean enElNavegador(Activity actividad, Uri url) {
         Intent navegador = new Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             navegador.addFlags(Intent.FLAG_ACTIVITY_REQUIRE_DEFAULT);
         }
         try {
             actividad.startActivity(navegador);
+            return true;
         } catch (ActivityNotFoundException sinNavegador) {
             // No default browser, or none at all: nothing opens, and the WebView stays
+            return false;
         }
     }
 }

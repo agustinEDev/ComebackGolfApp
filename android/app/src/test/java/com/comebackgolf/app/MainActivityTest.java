@@ -374,7 +374,7 @@ public class MainActivityTest {
     }
 
     @Test
-    public void a2AnErrorWithNoStateIsLoadedWhileAppleIsAwaitedAndSpendsTheWait() {
+    public void a2AnErrorWithNoStateIsLoadedWhileAppleIsAwaitedWithoutSpendingTheWait() {
         // The API could not check the state (it answers `?error=generic` alone): the
         // page shows its error instead of the app staying silent
         ActivityController<MainActivity> controlador = arranca();
@@ -385,10 +385,12 @@ public class MainActivityTest {
         controlador.newIntent(ver(sinEstado));
         assertEquals(sinEstado, cargada(actividad));
 
-        // The wait is spent: neither it again nor the return with the state get in
+        // Any app can send it: it does not spend the wait, so the real return still gets in
+        controlador.newIntent(ver(VUELTA_DE_APPLE));
+        assertEquals(VUELTA_DE_APPLE, cargada(actividad));
+        // And now that the wait is spent, it does not get in any more
         actividad.getBridge().getWebView().loadUrl("https://www.comebackgolf.com/dashboard");
         controlador.newIntent(ver(sinEstado));
-        controlador.newIntent(ver(VUELTA_DE_APPLE));
         assertEquals("https://www.comebackgolf.com/dashboard", cargada(actividad));
     }
 

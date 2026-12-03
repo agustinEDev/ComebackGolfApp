@@ -52,8 +52,11 @@ public class AppleEnPestanaPlugin extends Plugin {
         if (esLaAutorizacion(url)) {
             // From here a return is expected, whoever ends up opening the page
             SalidaAApple.apunta(getContext(), url.getQueryParameter("state"));
-            if (!PestanaDelNavegador.abre(getActivity(), url)) {
-                PestanaDelNavegador.enElNavegador(getActivity(), url);
+            if (!PestanaDelNavegador.abre(getActivity(), url) && !PestanaDelNavegador.enElNavegador(getActivity(), url)) {
+                // Nothing opened: no return is coming, and the page gets its button
+                // back. Never Capacitor's way, which could show a chooser
+                SalidaAApple.olvida(getContext());
+                getBridge().getWebView().evaluateJavascript(PestanaDelNavegador.DE_QUE_VOLVIO, null);
             }
         }
         return true;

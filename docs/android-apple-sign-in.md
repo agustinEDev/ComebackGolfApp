@@ -24,7 +24,9 @@ The same path as Google's, with no change in the web app:
    shared with Google). With no browser that shows Custom Tabs, it opens the default
    browser itself, as Google's now does too: on Android 11 and later only the default
    one (`FLAG_ACTIVITY_REQUIRE_DEFAULT`), so no chooser can offer another app that
-   claims Apple's address; with no default browser set, nothing opens.
+   claims Apple's address. If nothing opens (no default browser set, or none at all),
+   the note of the trip is forgotten and the page is told it is back (the `focus` event,
+   as on iOS), so its button works again; it is never handed to Capacitor.
 2. **Kept out of the WebView.** Every navigation to Apple's sign-in that Android
    reports (`/auth` and anything under it on `appleid.apple.com`, however the host or
    the path is written) is taken by the plugin and never handed back to Capacitor.
@@ -47,9 +49,12 @@ The same path as Google's, with no change in the web app:
    WebView only if its `state` is the one of the trip in flight (`SalidaAApple.gasta`),
    once. A replay from the recent apps is ignored.
    - **An error with no `state`** (`?error=generic`: the API could not read or check
-     the state Apple posted) is loaded while any Apple trip is awaited, and spends it:
-     the page shows its generic error instead of the app staying silent. Without an
-     awaited trip it is ignored like any other.
+     the state Apple posted) is loaded while any Apple trip is awaited, **without
+     spending it** (`SalidaAApple.dejaPasar`): the page shows its generic error instead
+     of the app staying silent. Any app can send that Intent, so it must not use up the
+     wait: a forged one only shows an error page, and the real return (with its ticket
+     and `state`) still gets in afterwards. Without an awaited trip it is ignored like
+     any other.
 6. **The page** `/auth/apple/app-callback` (web `AppleCallback.jsx`) checks the `state`
    against `localStorage` and posts the ticket with its raw nonce to the API.
 

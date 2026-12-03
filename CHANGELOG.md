@@ -17,12 +17,13 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
   form the API writes them (bounded, each once, the query rebuilt), and only while the app
   is waiting for that `state` (ten minutes, once, a note apart from Google's); an error with
   no `state` (the API could not check it) is loaded while Apple is awaited, so the page shows
-  it. No change in
+  it, without using up the wait (a forged one cannot block the real return). No change in
   the web app (`docs/android-apple-sign-in.md`). The Custom Tab, the check of the site and
   the note are now shared with Google's sign-in (`PestanaDelNavegador`, `VueltaAlSitio`,
   `NotaDeSalida`). One change for Google too: with no browser that shows Custom Tabs, its page
   now opens in the default browser only (Android 11 and later), not wherever Capacitor's open
-  Intent lands.
+  Intent lands; and, for both, if nothing opens the trip is forgotten and the page is told it is
+  back, so its button works again.
 - **Sign in with Apple on iOS, in the system sheet.** A plugin, `EntrarConApple`, with one
   method the web app calls (`entra({ nonce })`, the SHA-256 in lowercase hex of its nonce):
   it asks Apple for the name and the email with that nonce and resolves with the

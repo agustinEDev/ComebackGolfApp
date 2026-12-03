@@ -2,6 +2,7 @@ package com.comebackgolf.app;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
@@ -83,6 +84,10 @@ public class AppleEnPestanaPluginTest {
         return SalidaAApple.gasta(RuntimeEnvironment.getApplication(), ESTADO);
     }
 
+    private String ultimoScript() {
+        return shadowOf(actividad.getBridge().getWebView()).getLastEvaluatedJavascript();
+    }
+
     private String cargada() {
         return shadowOf(actividad.getBridge().getWebView()).getLastLoadedUrl();
     }
@@ -109,6 +114,7 @@ public class AppleEnPestanaPluginTest {
         );
         assertNull(shadowOf(actividad).getNextStartedActivity());
         assertTrue(seEsperaUnaVuelta());
+        assertNotEquals(PestanaDelNavegador.DE_QUE_VOLVIO, ultimoScript());
     }
 
     @Test
@@ -151,6 +157,7 @@ public class AppleEnPestanaPluginTest {
         assertFalse(abierto.hasExtra("android.support.customtabs.extra.SESSION"));
         assertEquals(antes, cargada());
         assertTrue(seEsperaUnaVuelta());
+        assertNotEquals(PestanaDelNavegador.DE_QUE_VOLVIO, ultimoScript());
     }
 
     @Test
@@ -162,7 +169,9 @@ public class AppleEnPestanaPluginTest {
 
         assertFalse(actividad.isFinishing());
         assertEquals(antes, cargada());
-        assertTrue(seEsperaUnaVuelta());
+        // Nothing opened: no return is expected, and the page is told it is back
+        assertFalse(seEsperaUnaVuelta());
+        assertEquals(PestanaDelNavegador.DE_QUE_VOLVIO, ultimoScript());
     }
 
     @Test
@@ -175,7 +184,8 @@ public class AppleEnPestanaPluginTest {
         assertTrue(actividad.getBridge().launchIntent(Uri.parse(APPLE)));
 
         assertEquals(antes, cargada());
-        assertTrue(seEsperaUnaVuelta());
+        assertFalse(seEsperaUnaVuelta());
+        assertEquals(PestanaDelNavegador.DE_QUE_VOLVIO, ultimoScript());
     }
 
     @Test
@@ -246,5 +256,11 @@ public class AppleEnPestanaPluginTest {
 
         assertNull(google.shouldOverrideLoad(Uri.parse(APPLE)));
         assertNull(plugin.shouldOverrideLoad(Uri.parse("https://accounts.google.com/o/oauth2/v2/auth?state=x")));
+    }
+
+    @Test
+    public void thePageIsToldTheSameWayAsOnIos() {
+        // AvisoALaPagina.deQueVolvio of the Swift rules; the web's useVueltaSinEntrar listens to it
+        assertEquals("window.dispatchEvent(new Event('focus'))", PestanaDelNavegador.DE_QUE_VOLVIO);
     }
 }

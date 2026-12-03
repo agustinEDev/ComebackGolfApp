@@ -40,8 +40,10 @@ public class GoogleEnPestanaPlugin extends Plugin {
         SalidaAGoogle.apunta(getContext(), url.getQueryParameter("state"));
         // With no browser that shows Custom Tabs, or one that would not open: the
         // default browser, as Apple's (not Capacitor's way, which may show a chooser)
-        if (!PestanaDelNavegador.abre(getActivity(), url)) {
-            PestanaDelNavegador.enElNavegador(getActivity(), url);
+        if (!PestanaDelNavegador.abre(getActivity(), url) && !PestanaDelNavegador.enElNavegador(getActivity(), url)) {
+            // Nothing opened: no return is coming, and the page gets its button back
+            SalidaAGoogle.olvida(getContext());
+            getBridge().getWebView().evaluateJavascript(PestanaDelNavegador.DE_QUE_VOLVIO, null);
         }
         return true;
     }

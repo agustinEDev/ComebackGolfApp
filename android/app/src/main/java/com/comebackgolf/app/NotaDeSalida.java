@@ -73,14 +73,18 @@ final class NotaDeSalida {
     }
 
     /**
-     * Spends the note if it is fresh, whatever its `state`.
+     * Whether the note is fresh, whatever its `state`. It is not spent: an expired one
+     * is removed.
      *
      * @return true if the user left less than VIDA_MS ago
      */
-    boolean gastaSiSigueViva(Context contexto) {
+    boolean sigueViva(Context contexto) {
         long hace = reloj.getAsLong() - preferencias(contexto).getLong(CLAVE, -1);
-        olvida(contexto);
-        return hace >= 0 && hace <= VIDA_MS;
+        if (hace < 0 || hace > VIDA_MS) {
+            olvida(contexto);
+            return false;
+        }
+        return true;
     }
 
     /** Removes the note, whatever it says */
