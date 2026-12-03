@@ -36,15 +36,16 @@ public class MainActivityTest {
         // No trip to Google in flight, whatever the previous test left; and a clock
         // the tests can move
         ahora[0] = 1_800_000_000_000L;
-        SalidaAGoogle.reloj = () -> ahora[0];
+        NotaDeSalida.reloj = () -> ahora[0];
         SalidaAGoogle.olvida(RuntimeEnvironment.getApplication());
+        SalidaAApple.olvida(RuntimeEnvironment.getApplication());
     }
 
     private final long[] ahora = new long[1];
 
     @After
     public void elRelojDeVerdad() {
-        SalidaAGoogle.reloj = System::currentTimeMillis;
+        NotaDeSalida.reloj = System::currentTimeMillis;
     }
 
     private static ActivityController<MainActivity> arranca() {
@@ -175,7 +176,7 @@ public class MainActivityTest {
         MainActivity actividad = controlador.get();
         String antes = cargada(actividad);
         salioAGoogle();
-        ahora[0] += SalidaAGoogle.VIDA_MS + 1;
+        ahora[0] += NotaDeSalida.VIDA_MS + 1;
 
         controlador.newIntent(ver(VUELTA));
 
@@ -319,5 +320,168 @@ public class MainActivityTest {
         assertTrue(actividad.getBridge().getPlugin("GoogleEnPestana").getInstance() instanceof GoogleEnPestanaPlugin);
         // And the blocking ones are still the ones answering
         assertTrue(actividad.getBridge().getPlugin("WebView").getInstance() instanceof BlockedWebViewPlugin);
+    }
+
+    // The return from Apple's sign-in (web ADR-016). What makes an address a return is
+    // VueltaDeAppleTest's; here, what the activity does with it
+
+    private static final String ESTADO_DE_APPLE = "login:0123456789abcdef0123456789abcdef.app";
+    private static final String VUELTA_DE_APPLE =
+        "https://www.comebackgolf.com/auth/apple/app-callback?ticket=a1b2c3d4.AbC-d_e&state=login%3A0123456789abcdef0123456789abcdef.app";
+
+    private static void salioAApple() {
+        SalidaAApple.apunta(RuntimeEnvironment.getApplication(), ESTADO_DE_APPLE);
+    }
+
+    @Test
+    public void a1AReturnFromAppleIsLoadedInTheWebViewOnce() {
+        ActivityController<MainActivity> controlador = arranca();
+        MainActivity actividad = controlador.get();
+        salioAApple();
+
+        controlador.newIntent(ver(VUELTA_DE_APPLE));
+        assertEquals(VUELTA_DE_APPLE, cargada(actividad));
+
+        actividad.getBridge().getWebView().loadUrl("https://www.comebackgolf.com/dashboard");
+        controlador.newIntent(ver(VUELTA_DE_APPLE));
+        assertEquals("https://www.comebackgolf.com/dashboard", cargada(actividad));
+    }
+
+    @Test
+    public void a1ACancelledAppleSignInComesBackToo() {
+        ActivityController<MainActivity> controlador = arranca();
+        salioAApple();
+        String cancelada =
+            "https://www.comebackgolf.com/auth/apple/app-callback?error=user_cancelled_authorize&state=login%3A0123456789abcdef0123456789abcdef.app";
+
+        controlador.newIntent(ver(cancelada));
+
+        assertEquals(cancelada, cargada(controlador.get()));
+    }
+
+    @Test
+    public void a1WhatLoadsIsTheReturnRebuiltNotTheIntent() {
+        ActivityController<MainActivity> controlador = arranca();
+        salioAApple();
+
+        controlador.newIntent(
+            ver(
+                "https://www.comebackgolf.com/auth/apple/app-callback?state=login:0123456789abcdef0123456789abcdef.app&ticket=a1b2c3d4.AbC-d_e#x"
+            )
+        );
+
+        assertEquals(VUELTA_DE_APPLE, cargada(controlador.get()));
+    }
+
+    @Test
+    public void a2AnErrorWithNoStateIsLoadedWhileAppleIsAwaitedWithoutSpendingTheWait() {
+        // The API could not check the state (it answers `?error=generic` alone): the
+        // page shows its error instead of the app staying silent
+        ActivityController<MainActivity> controlador = arranca();
+        MainActivity actividad = controlador.get();
+        String sinEstado = "https://www.comebackgolf.com/auth/apple/app-callback?error=generic";
+        salioAApple();
+
+        controlador.newIntent(ver(sinEstado));
+        assertEquals(sinEstado, cargada(actividad));
+
+        // Any app can send it: it does not spend the wait, so the real return still gets in
+        controlador.newIntent(ver(VUELTA_DE_APPLE));
+        assertEquals(VUELTA_DE_APPLE, cargada(actividad));
+        // And now that the wait is spent, it does not get in any more
+        actividad.getBridge().getWebView().loadUrl("https://www.comebackgolf.com/dashboard");
+        controlador.newIntent(ver(sinEstado));
+        assertEquals("https://www.comebackgolf.com/dashboard", cargada(actividad));
+    }
+
+    @Test
+    public void a2AnErrorWithNoStateIsIgnoredWhenAppleIsNotAwaited() {
+        ActivityController<MainActivity> controlador = arranca();
+        MainActivity actividad = controlador.get();
+        String antes = cargada(actividad);
+        String sinEstado = "https://www.comebackgolf.com/auth/apple/app-callback?error=generic";
+
+        controlador.newIntent(ver(sinEstado));
+        assertEquals(antes, cargada(actividad));
+        // Nor while Google, not Apple, is awaited
+        salioAGoogle(ESTADO_DE_APPLE);
+        controlador.newIntent(ver(sinEstado));
+        assertEquals(antes, cargada(actividad));
+    }
+
+    @Test
+    public void a8AnAppleReturnNobodyIsWaitingForDoesNotMoveTheWebView() {
+        ActivityController<MainActivity> controlador = arranca();
+        MainActivity actividad = controlador.get();
+        String antes = cargada(actividad);
+
+        // No trip at all; a trip to Google, not to Apple; a trip that is too old
+        controlador.newIntent(ver(VUELTA_DE_APPLE));
+        assertEquals(antes, cargada(actividad));
+        salioAGoogle(ESTADO_DE_APPLE);
+        controlador.newIntent(ver(VUELTA_DE_APPLE));
+        assertEquals(antes, cargada(actividad));
+        salioAApple();
+        ahora[0] += NotaDeSalida.VIDA_MS + 1;
+        controlador.newIntent(ver(VUELTA_DE_APPLE));
+        assertEquals(antes, cargada(actividad));
+    }
+
+    @Test
+    public void a8AGoogleReturnDoesNotSpendTheWaitForApple() {
+        ActivityController<MainActivity> controlador = arranca();
+        MainActivity actividad = controlador.get();
+        String antes = cargada(actividad);
+        salioAApple();
+
+        controlador.newIntent(
+            ver("https://www.comebackgolf.com/auth/google/app-callback?code=a&state=login%3A0123456789abcdef0123456789abcdef.app")
+        );
+        assertEquals(antes, cargada(actividad));
+
+        controlador.newIntent(ver(VUELTA_DE_APPLE));
+        assertEquals(VUELTA_DE_APPLE, cargada(actividad));
+    }
+
+    @Test
+    public void a8AnythingElseDoesNotMoveTheWebViewNorSpendTheWait() {
+        ActivityController<MainActivity> controlador = arranca();
+        MainActivity actividad = controlador.get();
+        String antes = cargada(actividad);
+        salioAApple();
+
+        for (String otra : new String[] {
+            "https://www.comebackgolf.com/auth/apple/callback?ticket=a&state=login%3A0123456789abcdef0123456789abcdef.app",
+            "https://www.comebackgolf.com/auth/apple/app-callback?ticket=a&state=login%3A0123456789abcdef0123456789abcdef.app&code=x",
+            "https://www.comebackgolf.com/auth/apple/app-callback?ticket=viejo&state=login%3Affffffffffffffffffffffffffffffff.app",
+            "https://www.comebackgolf.com/auth/apple/app-callback?ticket=a1b2c3d4.AbC",
+            "https://atacante.net/auth/apple/app-callback?ticket=a&state=login%3A0123456789abcdef0123456789abcdef.app",
+        }) {
+            controlador.newIntent(ver(otra));
+            assertEquals(otra, antes, cargada(actividad));
+        }
+        // Replayed from the recent apps: ignored too
+        controlador.newIntent(ver(VUELTA_DE_APPLE).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY));
+        assertEquals(antes, cargada(actividad));
+
+        controlador.newIntent(ver(VUELTA_DE_APPLE));
+        assertEquals(VUELTA_DE_APPLE, cargada(actividad));
+    }
+
+    @Test
+    public void a7StartedByTheAppleReturnTheAppLoadsIt() {
+        // Android killed the app while the user was at Apple
+        salioAApple();
+
+        MainActivity actividad = Robolectric.buildActivity(MainActivity.class, ver(VUELTA_DE_APPLE)).setup().get();
+
+        assertEquals(VUELTA_DE_APPLE, cargada(actividad));
+    }
+
+    @Test
+    public void theApplePluginDoesNotReplaceACoreOne() {
+        MainActivity actividad = arranca().get();
+        assertTrue(actividad.getBridge().getPlugin("AppleEnPestana").getInstance() instanceof AppleEnPestanaPlugin);
+        assertTrue(actividad.getBridge().getPlugin("CapacitorHttp").getInstance() instanceof BlockedHttpPlugin);
     }
 }

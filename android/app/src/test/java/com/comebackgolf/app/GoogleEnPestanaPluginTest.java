@@ -2,6 +2,7 @@ package com.comebackgolf.app;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
@@ -32,7 +33,7 @@ import org.robolectric.shadows.ShadowWebView;
  *   G1  Google's sign-in (/o/oauth2/...)  | a Custom Tab of a named browser; a return is expected
  *   G2  any other site, or another page   | Capacitor decides, as before; no return expected
  *   G3  http, or a host that looks alike  | Capacitor decides, as before
- *   G4  no Custom Tabs, or it fails       | no crash; Capacitor decides; the return is expected
+ *   G4  no Custom Tabs, or it fails       | no crash; the default browser; the return is expected
  *   G5  the default browser has none      | the first installed of a short list of known browsers
  */
 @RunWith(RobolectricTestRunner.class)
@@ -190,8 +191,10 @@ public class GoogleEnPestanaPluginTest {
         // nor one of the list
         estaInstalado("com.atacante.falso");
 
-        assertNull(plugin.shouldOverrideLoad(Uri.parse(GOOGLE)));
+        // And no default browser: nothing opens, never that app
+        assertEquals(Boolean.TRUE, plugin.shouldOverrideLoad(Uri.parse(GOOGLE)));
         assertNull(shadowOf(actividad).getNextStartedActivity());
+        assertFalse(seEsperaUnaVuelta());
     }
 
     @Test
@@ -243,16 +246,25 @@ public class GoogleEnPestanaPluginTest {
     }
 
     @Test
-    public void g4WithNoBrowserForCustomTabsCapacitorDecides() {
-        // No browser that shows Custom Tabs: the page goes where Capacitor sends any
-        // other site, and its return is expected all the same
-        assertNull(plugin.shouldOverrideLoad(Uri.parse(GOOGLE)));
+    public void g4WithNoBrowserForCustomTabsTheDefaultBrowserOpensItByName() {
+        // No browser that shows Custom Tabs: the default browser, and only it; its
+        // return is expected all the same
+        NavegadorPorDefecto.es("com.example.navegador");
 
+        assertEquals(Boolean.TRUE, plugin.shouldOverrideLoad(Uri.parse(GOOGLE)));
+
+        Intent abierto = shadowOf(actividad).getNextStartedActivity();
+        assertEquals(Intent.ACTION_VIEW, abierto.getAction());
+        assertEquals(GOOGLE, abierto.getDataString());
+        assertTrue(abierto.hasCategory(Intent.CATEGORY_BROWSABLE));
+        assertEquals("com.example.navegador", abierto.getPackage());
+        assertFalse(abierto.hasExtra("android.support.customtabs.extra.SESSION"));
         assertNull(shadowOf(actividad).getNextStartedActivity());
         assertTrue(seEsperaUnaVuelta());
-        assertTrue(actividad.getBridge().launchIntent(Uri.parse(GOOGLE)));
-        Intent abierto = shadowOf(actividad).getNextStartedActivity();
-        assertFalse(abierto.hasExtra("android.support.customtabs.extra.SESSION"));
+        assertNotEquals(
+            PestanaDelNavegador.DE_QUE_VOLVIO,
+            shadowOf(actividad.getBridge().getWebView()).getLastEvaluatedJavascript()
+        );
     }
 
     @Test
@@ -262,9 +274,14 @@ public class GoogleEnPestanaPluginTest {
         // The browser was removed in the meantime: starting it throws
         shadowOf(aplicacion).checkActivities(true);
 
-        assertNull(plugin.shouldOverrideLoad(Uri.parse(GOOGLE)));
+        assertEquals(Boolean.TRUE, plugin.shouldOverrideLoad(Uri.parse(GOOGLE)));
 
         assertFalse(actividad.isFinishing());
-        assertTrue(seEsperaUnaVuelta());
+        // Nothing opened: no return is expected, and the page is told it is back
+        assertFalse(seEsperaUnaVuelta());
+        assertEquals(
+            PestanaDelNavegador.DE_QUE_VOLVIO,
+            shadowOf(actividad.getBridge().getWebView()).getLastEvaluatedJavascript()
+        );
     }
 }

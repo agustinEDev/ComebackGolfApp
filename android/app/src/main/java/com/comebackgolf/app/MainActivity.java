@@ -19,8 +19,9 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BlockedHttpPlugin.class);
         registerPlugin(BlockedCookiesPlugin.class);
         registerPlugin(BlockedWebViewPlugin.class);
-        // Not a replacement: how Google's sign-in page opens (see the class)
+        // Not replacements: how Google's and Apple's sign-in pages open (see the classes)
         registerPlugin(GoogleEnPestanaPlugin.class);
+        registerPlugin(AppleEnPestanaPlugin.class);
         registerPlugin(BarrasDelSistemaPlugin.class);
         // Capacitor takes settings of its own from the extras of the Intent that
         // starts the activity, and a web page can now send one (the App Link is
@@ -64,16 +65,16 @@ public class MainActivity extends BridgeActivity {
     }
 
     /**
-     * What the app takes from an Intent: the return from Google's sign-in, which
-     * arrives through the App Link of the manifest (see VueltaDeGoogle). The bridge
-     * also calls this while the activity is created, with the Intent that started it:
-     * that is how the return gets in when the app was not running.
+     * What the app takes from an Intent: the return from Google's or Apple's sign-in,
+     * which arrives through an App Link of the manifest (see VueltaDeGoogle and
+     * VueltaDeApple). The bridge also calls this while the activity is created, with
+     * the Intent that started it: that is how the return gets in when the app was not
+     * running.
      *
-     * Only the return of the sign-in the app is waiting for (see SalidaAGoogle, which
-     * keeps its `state`), and only once: any
-     * app and any link can send this Intent, and loading it replaces the screen the
-     * user is on. An Intent replayed by Android from the recent apps is an old
-     * return, whose code is spent.
+     * Only the return of the sign-in the app is waiting for (see SalidaAGoogle and
+     * SalidaAApple, which keep its `state`), and only once: any app and any link can
+     * send this Intent, and loading it replaces the screen the user is on. An Intent
+     * replayed by Android from the recent apps is an old return, whose code is spent.
      */
     @Override
     protected void onNewIntent(Intent intent) {
@@ -87,6 +88,11 @@ public class MainActivity extends BridgeActivity {
         String vuelta = VueltaDeGoogle.de(intent, bridge.getServerUrl());
         if (vuelta != null && SalidaAGoogle.gasta(this, Uri.parse(vuelta).getQueryParameter("state"))) {
             bridge.getWebView().loadUrl(vuelta);
+            return;
+        }
+        String deApple = VueltaDeApple.de(intent, bridge.getServerUrl());
+        if (deApple != null && SalidaAApple.dejaPasar(this, Uri.parse(deApple).getQueryParameter("state"))) {
+            bridge.getWebView().loadUrl(deApple);
         }
     }
 

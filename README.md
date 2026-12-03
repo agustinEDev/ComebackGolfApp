@@ -68,6 +68,7 @@ quick rounds and hole-by-hole scoring that keeps working without coverage.
 - [Getting started](#-getting-started)
 - [Project structure](#-project-structure)
 - [Icons and launch screen](#-icons-and-launch-screen)
+- [Sign in with Apple on Android](#-sign-in-with-apple-on-android)
 - [Release bundle for Google Play](#-release-bundle-for-google-play)
 - [iOS](#-ios)
 - [Roadmap](#%EF%B8%8F-roadmap)
@@ -91,7 +92,7 @@ in between.
 │   Native shell (Capacitor 8)                                     │
 │   · icon, launch screen, back button, permissions, no backups    │
 │   · blocking plugins: no native HTTP, cookies or server path     │
-│   · Google's sign-in in a browser tab, its return by an App Link │
+│   · Google and Apple sign-in in a browser tab, back by App Link  │
 │                                                                  │
 │   ┌──────────────── WebView ─────────────────┐                   │
 │   │  https://www.comebackgolf.com/start      │ ── session ──▶ api.comebackgolf.com
@@ -115,22 +116,23 @@ in between.
 The app went through an independent security and architecture review before its
 first line reached `develop`. What it guarantees, and how it is checked:
 
-| Risk                                                             | Defence                                                                                                                                                       | Checked by                                   |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| A frame of another origin calling native code                    | The bridge only listens to the main frame of `www.comebackgolf.com` (origin-only `server.url`)                                                                | Configuration tests                          |
-| Injected script reading the httpOnly session through native HTTP | `CapacitorHttp` and `CapacitorCookies` replaced by plugins that reject every call; their JavaScript interfaces removed                                        | Robolectric + configuration tests            |
-| Injected script staying in the app after a restart               | The `WebView` plugin blocked: no `setServerBasePath` or `persistServerBasePath`                                                                               | Robolectric + configuration tests            |
-| The session cloned through a backup or a phone transfer          | No backup and no device transfer of any app data                                                                                                              | Configuration tests + release manifest check |
-| Cleartext traffic or mixed content                               | HTTPS only, no mixed content, no network security config opening cleartext                                                                                    | Configuration tests + build                  |
-| Another app driving ours                                         | Only the launcher activity is exported; from an Intent it takes one thing, the return from Google's sign-in, and drops the extras                             | Robolectric + configuration tests            |
-| A crafted link making the app load something else                | Only `https` + the authority of the app's site + `/auth/google/app-callback`, compared as written; a query only of what Google writes; rebuilt before loading | Robolectric tests                            |
-| Any app or link throwing away the screen the user is on          | A return is only taken while the app has just opened Google (ten minutes), once; one replayed from the recent apps is ignored                                 | Robolectric tests                            |
-| The app taking the returns of the web's own Google sign-in       | It claims an address the web never uses, and only that one                                                                                                    | Configuration tests                          |
-| Another app answering for Google's sign-in page                  | The Custom Tab is sent to a browser by name, not left open                                                                                                    | Robolectric + configuration tests            |
-| A wider JavaScript bridge to open Google                         | Native code with no methods of its own: it only decides that Google's sign-in opens in a Custom Tab                                                           | Robolectric + configuration tests            |
-| JavaScript changing the app beyond colours                       | One method of ours, `ponTema`: takes `claro` or `oscuro`, only paints the system bars; anything else is rejected                                              | Robolectric + configuration tests            |
-| Files of the device shared with other apps                       | The FileProvider only covers the cache and the app's own camera photos, and is not exported                                                                   | Configuration tests                          |
-| The signing key published                                        | Keys never tracked; the CI checks the tree and the whole history                                                                                              | CI guard with its own tests                  |
+| Risk                                                             | Defence                                                                                                                                                                                                                                                                                  | Checked by                                   |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| A frame of another origin calling native code                    | The bridge only listens to the main frame of `www.comebackgolf.com` (origin-only `server.url`)                                                                                                                                                                                           | Configuration tests                          |
+| Injected script reading the httpOnly session through native HTTP | `CapacitorHttp` and `CapacitorCookies` replaced by plugins that reject every call; their JavaScript interfaces removed                                                                                                                                                                   | Robolectric + configuration tests            |
+| Injected script staying in the app after a restart               | The `WebView` plugin blocked: no `setServerBasePath` or `persistServerBasePath`                                                                                                                                                                                                          | Robolectric + configuration tests            |
+| The session cloned through a backup or a phone transfer          | No backup and no device transfer of any app data                                                                                                                                                                                                                                         | Configuration tests + release manifest check |
+| Cleartext traffic or mixed content                               | HTTPS only, no mixed content, no network security config opening cleartext                                                                                                                                                                                                               | Configuration tests + build                  |
+| Another app driving ours                                         | Only the launcher activity is exported; from an Intent it takes two things, the returns from Google's and Apple's sign-in, and drops the extras                                                                                                                                          | Robolectric + configuration tests            |
+| A crafted link making the app load something else                | Only `https` + the authority of the app's site + `/auth/google/app-callback` or `/auth/apple/app-callback`, compared as written; a query only of what Google writes, or only `ticket`, `state` and `error` in the API's form (bounded, each once); rebuilt before loading                | Robolectric + configuration tests            |
+| Any app or link throwing away the screen the user is on          | A return is only taken while the app has just opened that provider (ten minutes) with that `state`, once; one replayed from the recent apps is ignored; Google's and Apple's waits are apart; an Apple error with no `state` is shown while Apple is awaited but never uses up that wait | Robolectric tests                            |
+| The app taking the returns of the web's own sign-in              | It claims addresses the web never uses (`/auth/{google,apple}/app-callback`), and only those                                                                                                                                                                                             | Configuration tests                          |
+| Another app answering for Google's or Apple's sign-in page       | The Custom Tab is sent to a browser by name, not left open; without Custom Tabs, the default browser by name or nothing, never a chooser                                                                                                                                                 | Robolectric + configuration tests            |
+| A wider JavaScript bridge to open Google or Apple                | Native code with no methods of its own: it only decides that the sign-in opens in a Custom Tab                                                                                                                                                                                           | Robolectric + configuration tests            |
+| Apple's sign-in loading inside the WebView                       | Every navigation to it that Android reports (`appleid.apple.com/auth/…`, however written) is taken natively: a Custom Tab, the default browser, or refused; never handed back to Capacitor. Form posts are not reported: the site's `form-action 'self'` covers them                     | Robolectric + configuration tests            |
+| JavaScript changing the app beyond colours                       | One method of ours, `ponTema`: takes `claro` or `oscuro`, only paints the system bars; anything else is rejected                                                                                                                                                                         | Robolectric + configuration tests            |
+| Files of the device shared with other apps                       | The FileProvider only covers the cache and the app's own camera photos, and is not exported                                                                                                                                                                                              | Configuration tests                          |
+| The signing key published                                        | Keys never tracked; the CI checks the tree and the whole history                                                                                                                                                                                                                         | CI guard with its own tests                  |
 
 On iOS the same guarantees, in Swift (`ios/App/App`). The CI checks them with the
 configuration tests; the rules that decide what the app accepts (`ios/App/ReglasNativas`)
@@ -209,8 +211,12 @@ site; it would take an `https` server on a host listed in `WKAppBoundDomains`.
 capacitor.config.json      the app: identifier, the web app it loads, its start path
 www/                       the local pages (the error page, and the one Capacitor requires)
 android/                   the Android project
-  app/src/main/java/…      MainActivity, the blocking plugins, and Google's sign-in
-                           (GoogleEnPestanaPlugin opens it, VueltaDeGoogle takes its return)
+  app/src/main/java/…      MainActivity, the blocking plugins, and the sign-ins:
+                           Google's (GoogleEnPestanaPlugin opens it, VueltaDeGoogle takes
+                           its return, SalidaAGoogle waits for it) and Apple's
+                           (AppleEnPestanaPlugin, VueltaDeApple, SalidaAApple), with what
+                           they share: PestanaDelNavegador (the Custom Tab), VueltaAlSitio
+                           (the site and path of a return), NotaDeSalida (the wait)
   app/src/test/java/…      Robolectric tests
 ios/App/                   the iOS project
   App/                     MainViewController, the same plugins in Swift, SoloElSitio
@@ -263,8 +269,10 @@ What to know about it:
 - **Leaving Google's page and coming back through the app icon closes the tab**, and the
   sign-in starts again (the activity is `singleTask`). Coming back through the recent
   apps keeps it.
-- **With no browser that shows Custom Tabs**, the page opens in whatever browser Android
-  offers, as any other site does.
+- **With no browser that shows Custom Tabs**, the page opens in the default browser,
+  addressed to it by package, on every Android version; never in Android's chooser. If
+  nothing opens (no default browser set, none at all, or one Android will not start),
+  the trip is forgotten and the button works again. Apple's sign-in does the same ([Android Sign in with Apple](#-sign-in-with-apple-on-android)).
 - Still to try on a device: an account with two-step verification, a default browser
   other than Chrome, and Android killing the app while the tab is open.
 
@@ -276,6 +284,17 @@ that signs the app. Until that file exists, a test device approves the link by h
 ```bash
 adb shell pm set-app-links --package com.comebackgolf.app 1 www.comebackgolf.com
 ```
+
+## 🍏 Sign in with Apple on Android
+
+Android has no system sheet for Apple, so inside the app the web app signs in with Apple
+through Apple's web page, as it does with Google: the page opens in a Custom Tab
+(`AppleEnPestanaPlugin`, no methods), Apple answers the API, and the API sends the tab to
+the app's own return, `https://www.comebackgolf.com/auth/apple/app-callback`, through a
+verified App Link. The app loads it only with `ticket`, `state` and `error` in the API's
+form and only while it is waiting for that sign-in. No change in the web app. The flow,
+what to set up before releasing, the known limits and what to try on a phone are in
+[docs/android-apple-sign-in.md](docs/android-apple-sign-in.md).
 
 ## 📦 Release bundle for Google Play
 
