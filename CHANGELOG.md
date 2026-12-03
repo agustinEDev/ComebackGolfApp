@@ -6,6 +6,10 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-03
+
+Android `versionCode` 2 (`versionName` 1.1): the first Play build with Sign in with Apple. Needs API 2.86.0 and web 2.100.0, already in production.
+
 ### Changed
 
 - **Bigger logo on the iOS icon.** The iOS icon now has its own image with the monogram at about
