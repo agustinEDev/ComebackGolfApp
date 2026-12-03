@@ -13,7 +13,7 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
   it asks Apple for the name and the email with that nonce and resolves with the
   authorization code, the identity token and the name when Apple gives it. It rejects with
   `cancelado` (sheet closed), `nonce_invalido` or `fallo` (with Apple's numeric error code, for Sentry); one sheet at a time (a new
-  call replaces the open one, shown once the old one has closed). It
+  call replaces the open one, shown once the old one has closed, or after 0.5 s if the old one never answers). It
   logs nothing of the person, and Capacitor's logging is off on iOS
   (`ios.loggingBehavior: none`). It is the third plugin the bridge lets through by name. The WebView never
   loads Apple's sign-in (`appleid.apple.com/auth/…`), nor opens it in a new window. The app carries the Sign In with Apple entitlement

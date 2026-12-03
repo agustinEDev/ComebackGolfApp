@@ -743,7 +743,7 @@ test('iOS: the Apple sheet takes the web contract, and nothing of the person is 
   assert.match(reglas, /static let autorizacion = "\/auth"/);
   assert.match(
     plugin,
-    /guard EntradaConApple\.esLaAutorizacionDeApple\(navigationAction\.request\.url\) else \{\s*return nil\s*\}(?:\s*\/\/[^\n]*)*\s*if EntradaConApple\.avisaALaPagina\(destinoPrincipal: navigationAction\.targetFrame\?\.isMainFrame\) \{\s*DispatchQueue\.main\.async \{ \[weak self\] in\s*self\?\.avisaALaPaginaDeQueVolvio\(\)\s*\}\s*\}\s*return true/,
+    /guard EntradaConApple\.esLaAutorizacionDeApple\(navigationAction\.request\.url\) else \{\s*return nil\s*\}(?:\s*\/\/[^\n]*\n)*\s*if EntradaConApple\.avisaALaPagina\(destinoPrincipal: navigationAction\.targetFrame\?\.isMainFrame\) \{\s*DispatchQueue\.main\.async \{ \[weak self\] in\s*self\?\.avisaALaPaginaDeQueVolvio\(\)\s*\}\s*\}\s*return true/,
   );
   assert.match(reglas, /static let apple = "appleid\.apple\.com"/);
   assert.doesNotMatch(plugin, /UIApplication\.shared\.open/);
@@ -789,7 +789,7 @@ test("iOS: a new window to Apple's sign-in is refused, not sent to Safari, and t
   const delante = lee(`${IOS}/SinVentanasDeApple.swift`);
   assert.match(
     delante,
-    /createWebViewWith configuration: WKWebViewConfiguration,[\s\S]*?if EntradaConApple\.esLaAutorizacionDeApple\(navigationAction\.request\.url\) \{(?:\s*\/\/[^\n]*)*\s*DispatchQueue\.main\.async \{ \[weak webView\] in\s*webView\?\.evaluateJavaScript\(AvisoALaPagina\.deQueVolvio\)\s*\}\s*return nil\s*\}\s*return destino\?\.webView\?\(/,
+    /createWebViewWith configuration: WKWebViewConfiguration,[\s\S]*?if EntradaConApple\.esLaAutorizacionDeApple\(navigationAction\.request\.url\) \{(?:\s*\/\/[^\n]*\n)*\s*DispatchQueue\.main\.async \{ \[weak webView\] in\s*webView\?\.evaluateJavaScript\(AvisoALaPagina\.deQueVolvio\)\s*\}\s*return nil\s*\}\s*return destino\?\.webView\?\(/,
   );
   // Everything else reaches the cookie prompts front, and through it Capacitor's
   assert.match(
@@ -1204,7 +1204,7 @@ test('iOS: no bridge, no app: the hardening fails closed', () => {
   const vista = lee(`${IOS}/MainViewController.swift`);
   assert.match(
     vista,
-    /override open func capacitorDidLoad\(\) \{(?:\s*\/\/[^\n]*)*\s*guard let bridge else \{\s*fatalError\(/,
+    /override open func capacitorDidLoad\(\) \{(?:\s*\/\/[^\n]*\n)*\s*guard let bridge else \{\s*fatalError\(/,
   );
 });
 

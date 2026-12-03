@@ -142,9 +142,12 @@ What to try:
 - an iPhone with **no Apple Account** signed in: close the system's prompt to sign in
   (it may come back as error 1000, `unknown`, which stays `fallo`: the web shows its
   generic error);
-- **double tap** the button: one sheet, and the button usable afterwards. **Release
-  blocker**: the replacement of a sheet cannot be tested without a device; if a double
-  tap leaves no sheet, two sheets or a dead button, the app is not released;
+- **double tap** the button: one sheet, and the button usable afterward;
+- **replace a sheet**: with a sheet open, reload the page (or reopen the app screen) and
+  tap Apple again: the new sheet must appear, both when the old one answers the cancel and
+  when it doesn't (after about half a second). **Release blocker**: replacement can only be
+  tested on a device; if it leaves no sheet, two sheets or a dead button, the app is not
+  released;
 - send the app to the **background** with the sheet open (fetch a code in another app)
   and come back: the sheet must still be there and work;
 - on the first test, check in the API whether the **exchanged `id_token` carries the
