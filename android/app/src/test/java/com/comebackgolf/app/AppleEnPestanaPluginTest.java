@@ -146,6 +146,8 @@ public class AppleEnPestanaPluginTest {
         assertEquals(Intent.ACTION_VIEW, abierto.getAction());
         assertEquals(APPLE, abierto.getDataString());
         assertTrue(abierto.hasCategory(Intent.CATEGORY_BROWSABLE));
+        // Only the default browser, never a chooser where any app claiming the address shows
+        assertTrue((abierto.getFlags() & Intent.FLAG_ACTIVITY_REQUIRE_DEFAULT) != 0);
         assertFalse(abierto.hasExtra("android.support.customtabs.extra.SESSION"));
         assertEquals(antes, cargada());
         assertTrue(seEsperaUnaVuelta());

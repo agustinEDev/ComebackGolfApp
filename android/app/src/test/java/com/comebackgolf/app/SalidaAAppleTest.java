@@ -19,6 +19,8 @@ import org.robolectric.RuntimeEnvironment;
  *   T2  ten minutes, to the ms           | then not
  *   T3  Google's note and Apple's        | apart: neither spends nor replaces the other
  *   T4  its own file                     | nothing left once it is gone
+ *   T5  a return with no `state`         | the API could not check it: spends any fresh note,
+ *                                        | so the page can show its error; none, or an old one, not
  */
 @RunWith(RobolectricTestRunner.class)
 public class SalidaAAppleTest {
@@ -32,16 +34,14 @@ public class SalidaAAppleTest {
     public void limpia() {
         contexto = RuntimeEnvironment.getApplication();
         ahora = 1_800_000_000_000L;
-        SalidaAApple.reloj = () -> ahora;
-        SalidaAGoogle.reloj = () -> ahora;
+        NotaDeSalida.reloj = () -> ahora;
         SalidaAApple.olvida(contexto);
         SalidaAGoogle.olvida(contexto);
     }
 
     @After
     public void elRelojDeVerdad() {
-        SalidaAApple.reloj = System::currentTimeMillis;
-        SalidaAGoogle.reloj = System::currentTimeMillis;
+        NotaDeSalida.reloj = System::currentTimeMillis;
     }
 
     @Test
@@ -86,12 +86,33 @@ public class SalidaAAppleTest {
     }
 
     @Test
-    public void byDefaultTheClockIsTheOneOfTheDevice() {
-        SalidaAApple.reloj = System::currentTimeMillis;
-        long antes = System.currentTimeMillis();
+    public void t5AReturnWithNoStateSpendsAFreshNoteOfAnyState() {
+        SalidaAApple.apunta(contexto, ESTADO);
 
-        long suya = SalidaAApple.reloj.getAsLong();
+        assertTrue(SalidaAApple.gasta(contexto, null));
+        // Spent: the return with the state does not get in after it
+        assertFalse(SalidaAApple.gasta(contexto, ESTADO));
+    }
 
-        assertTrue(suya >= antes && suya <= System.currentTimeMillis());
+    @Test
+    public void t5AReturnWithNoStateDoesNotGetInWithoutAFreshNote() {
+        assertFalse(SalidaAApple.gasta(contexto, null));
+
+        SalidaAApple.apunta(contexto, ESTADO);
+        ahora += NotaDeSalida.VIDA_MS + 1;
+        assertFalse(SalidaAApple.gasta(contexto, null));
+
+        // From the future either
+        SalidaAApple.apunta(contexto, ESTADO);
+        ahora -= 1;
+        assertFalse(SalidaAApple.gasta(contexto, null));
+    }
+
+    @Test
+    public void t5GooglesNoteIsNotSpentByAnAppleReturnWithNoState() {
+        SalidaAGoogle.apunta(contexto, ESTADO);
+
+        assertFalse(SalidaAApple.gasta(contexto, null));
+        assertTrue(SalidaAGoogle.gasta(contexto, ESTADO));
     }
 }

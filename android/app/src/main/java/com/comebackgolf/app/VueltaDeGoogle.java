@@ -22,9 +22,6 @@ final class VueltaDeGoogle {
     /** The path the manifest claims, and the one the web app asks Google to return to */
     static final String RUTA = "/auth/google/app-callback";
 
-    /** Longer than any real return; an Intent can carry megabytes */
-    static final int LARGO_MAXIMO = VueltaAlSitio.LARGO_MAXIMO;
-
     /**
      * What a query written by Google is made of. An Intent from another app can carry
      * an address that was never parsed from text, with anything in its query: a `#`

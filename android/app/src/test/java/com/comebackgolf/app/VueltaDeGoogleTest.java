@@ -115,8 +115,8 @@ public class VueltaDeGoogleTest {
 
     @Test
     public void n5AnEndlessAddressIsIgnored() {
-        String corta = BUENA + "?code=" + "a".repeat(VueltaDeGoogle.LARGO_MAXIMO - BUENA.length() - 6);
-        assertEquals(VueltaDeGoogle.LARGO_MAXIMO, corta.length());
+        String corta = BUENA + "?code=" + "a".repeat(VueltaAlSitio.LARGO_MAXIMO - BUENA.length() - 6);
+        assertEquals(VueltaAlSitio.LARGO_MAXIMO, corta.length());
         assertEquals(corta, de(corta));
         assertNull(de(corta + "a"));
     }

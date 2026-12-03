@@ -19,7 +19,8 @@ import java.util.regex.Pattern;
  * Any app can send this Intent. So nothing in it is trusted, and only three keys are
  * taken, each once, each with the form the API writes: `ticket` (base64url and dots),
  * `state` (`login|link:<32 hex>.app`) and `error` (lowercase and underscores). Exactly
- * one of `ticket` and `error`. Anything else, and the Intent is ignored. The page that
+ * one of `ticket` and `error`, and a ticket only with its `state` (an error may come
+ * without one: the API could not check it). Anything else, and the Intent is ignored. The page that
  * loads still rejects a `state` that is not the one that WebView stored, and a ticket
  * is useless without the nonce, which never leaves the WebView.
  */
@@ -80,6 +81,10 @@ final class VueltaDeApple {
             valores.put(clave, valor);
         }
         if (valores.containsKey("ticket") == valores.containsKey("error")) {
+            return null;
+        }
+        // A ticket always comes with its state; only an error may come without one
+        if (valores.containsKey("ticket") && !valores.containsKey("state")) {
             return null;
         }
         // Written again by the app, escaped: only what was checked reaches the page

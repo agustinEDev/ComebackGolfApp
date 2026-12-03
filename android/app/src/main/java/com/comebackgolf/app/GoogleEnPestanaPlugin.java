@@ -21,8 +21,8 @@ public class GoogleEnPestanaPlugin extends Plugin {
     private static final String OAUTH = "/o/oauth2/";
 
     /**
-     * @return true when the page was opened in a Custom Tab; null to let Capacitor
-     *     do what it does with any other address
+     * @return true for Google's sign-in (a Custom Tab, or the default browser); null
+     *     to let Capacitor do what it does with any other address
      */
     @Override
     public Boolean shouldOverrideLoad(Uri url) {
@@ -38,8 +38,11 @@ public class GoogleEnPestanaPlugin extends Plugin {
         }
         // From here a return is expected, whoever ends up opening the page
         SalidaAGoogle.apunta(getContext(), url.getQueryParameter("state"));
-        // With no browser that shows Custom Tabs, or one that would not open,
-        // Capacitor tries its way
-        return PestanaDelNavegador.abre(getActivity(), url) ? Boolean.TRUE : null;
+        // With no browser that shows Custom Tabs, or one that would not open: the
+        // default browser, as Apple's (not Capacitor's way, which may show a chooser)
+        if (!PestanaDelNavegador.abre(getActivity(), url)) {
+            PestanaDelNavegador.enElNavegador(getActivity(), url);
+        }
+        return true;
     }
 }

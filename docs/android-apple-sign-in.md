@@ -21,13 +21,17 @@ The same path as Google's, with no change in the web app:
    can call nothing on it) takes the navigation in `shouldOverrideLoad`, notes the trip
    with its `state` (`SalidaAApple`, ten minutes, its own note apart from Google's) and
    opens it in a Custom Tab of a browser named by package (`PestanaDelNavegador`,
-   shared with Google). With no browser that shows Custom Tabs, it opens the system
-   browser itself.
-2. **Never in the WebView.** Every address of Apple's sign-in (`/auth` and anything
-   under it on `appleid.apple.com`, however the host or the path is written) is taken
-   by the plugin and never handed back to Capacitor. Only the authorization written as
-   the web writes it (`https`, exact authority, `/auth/authorize`) opens; any other form
-   is refused and nothing opens. Apple's account pages are left to Capacitor (browser).
+   shared with Google). With no browser that shows Custom Tabs, it opens the default
+   browser itself, as Google's now does too: on Android 11 and later only the default
+   one (`FLAG_ACTIVITY_REQUIRE_DEFAULT`), so no chooser can offer another app that
+   claims Apple's address; with no default browser set, nothing opens.
+2. **Kept out of the WebView.** Every navigation to Apple's sign-in that Android
+   reports (`/auth` and anything under it on `appleid.apple.com`, however the host or
+   the path is written) is taken by the plugin and never handed back to Capacitor.
+   Only the authorization written as the web writes it (`https`, exact authority,
+   `/auth/authorize`) opens; any other form is refused and nothing opens. Apple's
+   account pages are left to Capacitor (browser). Form posts are not reported (see the
+   limits below).
 3. **Apple answers the API** (`form_post`); the API seals the code in a ticket and
    answers `303` to `https://www.comebackgolf.com/auth/apple/app-callback?ticket=…&state=…`
    (or `?error=user_cancelled_authorize|generic&state=…`).
@@ -38,10 +42,14 @@ The same path as Google's, with no change in the web app:
 5. **`VueltaDeApple` checks the Intent** (`MainActivity.onNewIntent`): the site, the path
    and the scheme as Google's (`VueltaAlSitio`), and then a query of **only** `ticket`
    (`[A-Za-z0-9._-]`, up to 2100), `state` (`(login|link):<32 hex>.app`) and `error`
-   (`[a-z_]`, up to 64), each once, exactly one of `ticket` and `error`. The address is
-   rebuilt from those values and loaded in the WebView only if its `state` is the one
-   of the trip in flight (`SalidaAApple.gasta`), once. A replay from the recent apps is
-   ignored.
+   (`[a-z_]`, up to 64), each once, exactly one of `ticket` and `error`, and a ticket
+   only with its `state`. The address is rebuilt from those values and loaded in the
+   WebView only if its `state` is the one of the trip in flight (`SalidaAApple.gasta`),
+   once. A replay from the recent apps is ignored.
+   - **An error with no `state`** (`?error=generic`: the API could not read or check
+     the state Apple posted) is loaded while any Apple trip is awaited, and spends it:
+     the page shows its generic error instead of the app staying silent. Without an
+     awaited trip it is ignored like any other.
 6. **The page** `/auth/apple/app-callback` (web `AppleCallback.jsx`) checks the `state`
    against `localStorage` and posts the ticket with its raw nonce to the API.
 
@@ -49,6 +57,31 @@ If Chrome does not hand the 303 to the app (the tab shows the return page itself
 the web page sees a `.app` state it does not own and shows «Back to the app», an
 `intent:` link to `com.comebackgolf.app` with `ticket`, `error` and `state`: the same
 App Link, through the same checks.
+
+## Before releasing this build
+
+- **The API and the web with Apple must be released first**: this build sends the
+  user to Apple with the web's button, and Apple answers the API.
+- The API derives the app's return (`/api/v1/auth/apple/app-callback`) from
+  `APPLE_REDIRECT_URI`. Apple only accepts a return registered on the **Services ID**:
+  check in the Apple Developer portal (Identifiers › the Services ID › Sign In with
+  Apple › Configure › Return URLs) that `…/api/v1/auth/apple/app-callback` is there for
+  both API hosts. It was registered on 2 December 2026.
+
+## Known limits
+
+- **Form posts are not seen.** Android reports no POST navigation to
+  `shouldOverrideLoad`, so the app cannot take a form posted to Apple from the WebView.
+  The web app never posts there, and the site's Content-Security-Policy
+  (`form-action 'self'`) keeps its pages from doing it.
+- **No frame information.** `shouldOverrideLoad` gets only the address, not whether
+  the navigation is of the main frame or of an iframe: a frame navigating to Apple's
+  authorization would also open the tab (and note a trip). The site sends
+  `frame-ancestors 'none'` and frames nothing of Apple's, and Apple's page refuses to
+  be framed.
+- **Android 10 and older**: with no browser that shows Custom Tabs, the system may
+  show a chooser instead of the default browser (`FLAG_ACTIVITY_REQUIRE_DEFAULT` came
+  with Android 11).
 
 ## What the owner tests on a physical Android phone
 

@@ -1,7 +1,5 @@
 package com.comebackgolf.app;
 
-import android.content.ActivityNotFoundException;
-import android.content.Intent;
 import android.net.Uri;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.annotation.CapacitorPlugin;
@@ -15,14 +13,17 @@ import java.util.Locale;
  * `location.href = https://appleid.apple.com/auth/authorize?…`; Apple answers the API
  * with a form, and the API sends the tab to the app's return (VueltaDeApple).
  *
- * Apple's sign-in never loads in the WebView, whatever the configuration says: an
- * embedded web view is no place for a provider's sign-in page (RFC 8252), where the
- * person cannot tell that it is Apple's. Every address of Apple's sign-in (`/auth` and anything under it on
- * `appleid.apple.com`, however the host is written) is taken here and never handed
- * back to Capacitor:
+ * Apple's sign-in is kept out of the WebView: an embedded web view is no place for a
+ * provider's sign-in page (RFC 8252), where the person cannot tell that it is Apple's.
+ * Every navigation to it that Android reports to the app (`/auth` and anything under
+ * it on `appleid.apple.com`, however the host or the path is written) is taken here
+ * and never handed back to Capacitor, whatever the configuration says. Android does
+ * not report form posts (a POST navigation never reaches `shouldOverrideLoad`, nor
+ * Capacitor): the web app never posts there, and the site's `form-action 'self'`
+ * (its Content-Security-Policy) keeps its pages from doing it. What it reports:
  *
  *   - its authorization, written as the web app writes it: a Custom Tab, or the
- *     system browser if no browser shows Custom Tabs;
+ *     default browser if no browser shows Custom Tabs;
  *   - anything else of it (a look-alike authority, http, another path under /auth):
  *     refused, nothing opens. The web app never goes there.
  *
@@ -40,7 +41,8 @@ public class AppleEnPestanaPlugin extends Plugin {
 
     /**
      * @return true for every address of Apple's sign-in (opened outside the WebView,
-     *     or refused); null for anything else, which Capacitor decides
+     *     or refused); null for anything else, which Capacitor decides. Navigations
+     *     Android does not report (form posts) never get here
      */
     @Override
     public Boolean shouldOverrideLoad(Uri url) {
@@ -51,7 +53,7 @@ public class AppleEnPestanaPlugin extends Plugin {
             // From here a return is expected, whoever ends up opening the page
             SalidaAApple.apunta(getContext(), url.getQueryParameter("state"));
             if (!PestanaDelNavegador.abre(getActivity(), url)) {
-                enElNavegador(url);
+                PestanaDelNavegador.enElNavegador(getActivity(), url);
             }
         }
         return true;
@@ -99,18 +101,5 @@ public class AppleEnPestanaPlugin extends Plugin {
             }
         }
         return "/" + String.join("/", partes);
-    }
-
-    /**
-     * No browser shows Custom Tabs: the system one, as Capacitor would open any other
-     * site, but here so that it never falls back to the WebView.
-     */
-    private void enElNavegador(Uri url) {
-        Intent navegador = new Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE);
-        try {
-            getActivity().startActivity(navegador);
-        } catch (ActivityNotFoundException sinNavegador) {
-            // No browser at all: nothing opens, and the WebView stays where it is
-        }
     }
 }

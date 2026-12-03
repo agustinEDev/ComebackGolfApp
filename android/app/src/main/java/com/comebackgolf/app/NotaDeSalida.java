@@ -3,6 +3,7 @@ package com.comebackgolf.app;
 import android.content.Context;
 import android.content.SharedPreferences;
 import java.util.Objects;
+import java.util.function.LongSupplier;
 
 /**
  * The note that the app has just sent the user to a sign-in page (Google's or
@@ -25,6 +26,9 @@ final class NotaDeSalida {
     /** As long as the web app keeps the secrets of that sign-in */
     static final long VIDA_MS = 10 * 60 * 1000L;
 
+    /** The time of the device, for every note; the tests put their own */
+    static LongSupplier reloj = System::currentTimeMillis;
+
     private static final String CLAVE = "left_at";
     private static final String ESTADO = "state";
 
@@ -39,26 +43,24 @@ final class NotaDeSalida {
      * The user is leaving now. A new trip replaces the note of the previous one.
      *
      * @param estado the `state` of the sign-in, as the web app sent it
-     * @param ahora the time of the device, in ms
      */
-    void apunta(Context contexto, String estado, long ahora) {
-        preferencias(contexto).edit().putLong(CLAVE, ahora).putString(ESTADO, estado).apply();
+    void apunta(Context contexto, String estado) {
+        preferencias(contexto).edit().putLong(CLAVE, reloj.getAsLong()).putString(ESTADO, estado).apply();
     }
 
     /**
      * Spends the note, if this is its return.
      *
      * @param estado the `state` the return brings
-     * @param ahora the time of the device, in ms
      * @return true if the user left less than VIDA_MS ago with that same `state`. A
      *     return with another one leaves the note for its own. An expired note is
      *     removed; one from the future (the clock was moved) does not count.
      */
-    boolean gasta(Context contexto, String estado, long ahora) {
+    boolean gasta(Context contexto, String estado) {
         SharedPreferences preferencias = preferencias(contexto);
         long salio = preferencias.getLong(CLAVE, -1);
         // Without a note, `salio` is -1 and `hace` is longer than any life
-        long hace = ahora - salio;
+        long hace = reloj.getAsLong() - salio;
         if (hace < 0 || hace > VIDA_MS) {
             olvida(contexto);
             return false;
@@ -68,6 +70,17 @@ final class NotaDeSalida {
         }
         olvida(contexto);
         return true;
+    }
+
+    /**
+     * Spends the note if it is fresh, whatever its `state`.
+     *
+     * @return true if the user left less than VIDA_MS ago
+     */
+    boolean gastaSiSigueViva(Context contexto) {
+        long hace = reloj.getAsLong() - preferencias(contexto).getLong(CLAVE, -1);
+        olvida(contexto);
+        return hace >= 0 && hace <= VIDA_MS;
     }
 
     /** Removes the note, whatever it says */

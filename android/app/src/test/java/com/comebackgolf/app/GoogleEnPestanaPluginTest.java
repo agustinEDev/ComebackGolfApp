@@ -32,7 +32,7 @@ import org.robolectric.shadows.ShadowWebView;
  *   G1  Google's sign-in (/o/oauth2/...)  | a Custom Tab of a named browser; a return is expected
  *   G2  any other site, or another page   | Capacitor decides, as before; no return expected
  *   G3  http, or a host that looks alike  | Capacitor decides, as before
- *   G4  no Custom Tabs, or it fails       | no crash; Capacitor decides; the return is expected
+ *   G4  no Custom Tabs, or it fails       | no crash; the default browser; the return is expected
  *   G5  the default browser has none      | the first installed of a short list of known browsers
  */
 @RunWith(RobolectricTestRunner.class)
@@ -190,8 +190,11 @@ public class GoogleEnPestanaPluginTest {
         // nor one of the list
         estaInstalado("com.atacante.falso");
 
-        assertNull(plugin.shouldOverrideLoad(Uri.parse(GOOGLE)));
-        assertNull(shadowOf(actividad).getNextStartedActivity());
+        assertEquals(Boolean.TRUE, plugin.shouldOverrideLoad(Uri.parse(GOOGLE)));
+        // Not a Custom Tab, and not addressed to it: the default browser's way
+        Intent abierto = shadowOf(actividad).getNextStartedActivity();
+        assertFalse(abierto.hasExtra("android.support.customtabs.extra.SESSION"));
+        assertNull(abierto.getPackage());
     }
 
     @Test
@@ -243,16 +246,19 @@ public class GoogleEnPestanaPluginTest {
     }
 
     @Test
-    public void g4WithNoBrowserForCustomTabsCapacitorDecides() {
-        // No browser that shows Custom Tabs: the page goes where Capacitor sends any
-        // other site, and its return is expected all the same
-        assertNull(plugin.shouldOverrideLoad(Uri.parse(GOOGLE)));
+    public void g4WithNoBrowserForCustomTabsTheDefaultBrowserOpensIt() {
+        // No browser that shows Custom Tabs: the default browser, and only it; its
+        // return is expected all the same
+        assertEquals(Boolean.TRUE, plugin.shouldOverrideLoad(Uri.parse(GOOGLE)));
 
+        Intent abierto = shadowOf(actividad).getNextStartedActivity();
+        assertEquals(Intent.ACTION_VIEW, abierto.getAction());
+        assertEquals(GOOGLE, abierto.getDataString());
+        assertTrue(abierto.hasCategory(Intent.CATEGORY_BROWSABLE));
+        assertTrue((abierto.getFlags() & Intent.FLAG_ACTIVITY_REQUIRE_DEFAULT) != 0);
+        assertFalse(abierto.hasExtra("android.support.customtabs.extra.SESSION"));
         assertNull(shadowOf(actividad).getNextStartedActivity());
         assertTrue(seEsperaUnaVuelta());
-        assertTrue(actividad.getBridge().launchIntent(Uri.parse(GOOGLE)));
-        Intent abierto = shadowOf(actividad).getNextStartedActivity();
-        assertFalse(abierto.hasExtra("android.support.customtabs.extra.SESSION"));
     }
 
     @Test
@@ -262,7 +268,7 @@ public class GoogleEnPestanaPluginTest {
         // The browser was removed in the meantime: starting it throws
         shadowOf(aplicacion).checkActivities(true);
 
-        assertNull(plugin.shouldOverrideLoad(Uri.parse(GOOGLE)));
+        assertEquals(Boolean.TRUE, plugin.shouldOverrideLoad(Uri.parse(GOOGLE)));
 
         assertFalse(actividad.isFinishing());
         assertTrue(seEsperaUnaVuelta());

@@ -16,7 +16,8 @@ import org.robolectric.RobolectricTestRunner;
  * carry:
  *
  *   A1  ticket and state, or error and state, as the API writes them | loaded, rebuilt
- *   A2  error with no state (the API could not check it)             | loaded (the page shows its error)
+ *   A2  error with no state (the API could not check it)             | accepted (the page shows its error)
+ *   A2  a ticket with no state                                       | ignored: the API never writes it
  *   A3  another path, the web's own one included, or another site     | ignored
  *   A4  any other key, a key twice, an escaped key                    | ignored
  *   A5  a value out of its form or its length                         | ignored
@@ -76,6 +77,12 @@ public class VueltaDeAppleTest {
     @Test
     public void a2AnErrorWithNoStateIsAccepted() {
         assertEquals(BUENA + "?error=generic", de(BUENA + "?error=generic"));
+    }
+
+    @Test
+    public void a2ATicketWithNoStateIsIgnored() {
+        // Without a state the activity takes any awaited Apple return: only for an error
+        assertNull(de(BUENA + "?ticket=" + TICKET));
     }
 
     @Test

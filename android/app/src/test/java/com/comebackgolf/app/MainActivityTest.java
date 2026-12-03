@@ -36,9 +36,8 @@ public class MainActivityTest {
         // No trip to Google in flight, whatever the previous test left; and a clock
         // the tests can move
         ahora[0] = 1_800_000_000_000L;
-        SalidaAGoogle.reloj = () -> ahora[0];
+        NotaDeSalida.reloj = () -> ahora[0];
         SalidaAGoogle.olvida(RuntimeEnvironment.getApplication());
-        SalidaAApple.reloj = () -> ahora[0];
         SalidaAApple.olvida(RuntimeEnvironment.getApplication());
     }
 
@@ -46,8 +45,7 @@ public class MainActivityTest {
 
     @After
     public void elRelojDeVerdad() {
-        SalidaAGoogle.reloj = System::currentTimeMillis;
-        SalidaAApple.reloj = System::currentTimeMillis;
+        NotaDeSalida.reloj = System::currentTimeMillis;
     }
 
     private static ActivityController<MainActivity> arranca() {
@@ -178,7 +176,7 @@ public class MainActivityTest {
         MainActivity actividad = controlador.get();
         String antes = cargada(actividad);
         salioAGoogle();
-        ahora[0] += SalidaAGoogle.VIDA_MS + 1;
+        ahora[0] += NotaDeSalida.VIDA_MS + 1;
 
         controlador.newIntent(ver(VUELTA));
 
@@ -376,6 +374,40 @@ public class MainActivityTest {
     }
 
     @Test
+    public void a2AnErrorWithNoStateIsLoadedWhileAppleIsAwaitedAndSpendsTheWait() {
+        // The API could not check the state (it answers `?error=generic` alone): the
+        // page shows its error instead of the app staying silent
+        ActivityController<MainActivity> controlador = arranca();
+        MainActivity actividad = controlador.get();
+        String sinEstado = "https://www.comebackgolf.com/auth/apple/app-callback?error=generic";
+        salioAApple();
+
+        controlador.newIntent(ver(sinEstado));
+        assertEquals(sinEstado, cargada(actividad));
+
+        // The wait is spent: neither it again nor the return with the state get in
+        actividad.getBridge().getWebView().loadUrl("https://www.comebackgolf.com/dashboard");
+        controlador.newIntent(ver(sinEstado));
+        controlador.newIntent(ver(VUELTA_DE_APPLE));
+        assertEquals("https://www.comebackgolf.com/dashboard", cargada(actividad));
+    }
+
+    @Test
+    public void a2AnErrorWithNoStateIsIgnoredWhenAppleIsNotAwaited() {
+        ActivityController<MainActivity> controlador = arranca();
+        MainActivity actividad = controlador.get();
+        String antes = cargada(actividad);
+        String sinEstado = "https://www.comebackgolf.com/auth/apple/app-callback?error=generic";
+
+        controlador.newIntent(ver(sinEstado));
+        assertEquals(antes, cargada(actividad));
+        // Nor while Google, not Apple, is awaited
+        salioAGoogle(ESTADO_DE_APPLE);
+        controlador.newIntent(ver(sinEstado));
+        assertEquals(antes, cargada(actividad));
+    }
+
+    @Test
     public void a8AnAppleReturnNobodyIsWaitingForDoesNotMoveTheWebView() {
         ActivityController<MainActivity> controlador = arranca();
         MainActivity actividad = controlador.get();
@@ -388,7 +420,7 @@ public class MainActivityTest {
         controlador.newIntent(ver(VUELTA_DE_APPLE));
         assertEquals(antes, cargada(actividad));
         salioAApple();
-        ahora[0] += SalidaAGoogle.VIDA_MS + 1;
+        ahora[0] += NotaDeSalida.VIDA_MS + 1;
         controlador.newIntent(ver(VUELTA_DE_APPLE));
         assertEquals(antes, cargada(actividad));
     }
@@ -420,7 +452,7 @@ public class MainActivityTest {
             "https://www.comebackgolf.com/auth/apple/callback?ticket=a&state=login%3A0123456789abcdef0123456789abcdef.app",
             "https://www.comebackgolf.com/auth/apple/app-callback?ticket=a&state=login%3A0123456789abcdef0123456789abcdef.app&code=x",
             "https://www.comebackgolf.com/auth/apple/app-callback?ticket=viejo&state=login%3Affffffffffffffffffffffffffffffff.app",
-            "https://www.comebackgolf.com/auth/apple/app-callback?error=generic",
+            "https://www.comebackgolf.com/auth/apple/app-callback?ticket=a1b2c3d4.AbC",
             "https://atacante.net/auth/apple/app-callback?ticket=a&state=login%3A0123456789abcdef0123456789abcdef.app",
         }) {
             controlador.newIntent(ver(otra));

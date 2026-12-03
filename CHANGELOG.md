@@ -9,16 +9,20 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 ### Added
 
 - **Sign in with Apple on Android, like Google's.** Apple's page opens in a Custom Tab of a
-  browser named by package (or the system browser if none shows Custom Tabs), never in the
-  WebView: every address of Apple's sign-in (`appleid.apple.com/auth/…`, however it is
-  written) is taken by a plugin with no methods, `AppleEnPestana`, and never handed back to
-  Capacitor. The return comes back through its own verified App Link,
+  browser named by package (or the default browser if none shows Custom Tabs), kept out of
+  the WebView: every navigation to Apple's sign-in that Android reports
+  (`appleid.apple.com/auth/…`, however it is written; form posts are not reported) is taken by
+  a plugin with no methods, `AppleEnPestana`, and never handed back to Capacitor. The return comes back through its own verified App Link,
   `/auth/apple/app-callback`, and is loaded only with `ticket`, `state` and `error` in the
   form the API writes them (bounded, each once, the query rebuilt), and only while the app
-  is waiting for that `state` (ten minutes, once, a note apart from Google's). No change in
+  is waiting for that `state` (ten minutes, once, a note apart from Google's); an error with
+  no `state` (the API could not check it) is loaded while Apple is awaited, so the page shows
+  it. No change in
   the web app (`docs/android-apple-sign-in.md`). The Custom Tab, the check of the site and
   the note are now shared with Google's sign-in (`PestanaDelNavegador`, `VueltaAlSitio`,
-  `NotaDeSalida`), with no change in its behaviour.
+  `NotaDeSalida`). One change for Google too: with no browser that shows Custom Tabs, its page
+  now opens in the default browser only (Android 11 and later), not wherever Capacitor's open
+  Intent lands.
 - **Sign in with Apple on iOS, in the system sheet.** A plugin, `EntrarConApple`, with one
   method the web app calls (`entra({ nonce })`, the SHA-256 in lowercase hex of its nonce):
   it asks Apple for the name and the email with that nonce and resolves with the

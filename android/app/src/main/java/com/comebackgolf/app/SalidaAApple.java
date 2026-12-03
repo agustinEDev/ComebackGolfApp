@@ -1,7 +1,6 @@
 package com.comebackgolf.app;
 
 import android.content.Context;
-import java.util.function.LongSupplier;
 
 /**
  * The note that the app has just sent the user to Apple's sign-in (see NotaDeSalida
@@ -12,9 +11,6 @@ final class SalidaAApple {
 
     private static final NotaDeSalida NOTA = new NotaDeSalida("apple_sign_in");
 
-    /** The time of the device; the tests put their own */
-    static LongSupplier reloj = System::currentTimeMillis;
-
     private SalidaAApple() {}
 
     /**
@@ -24,18 +20,21 @@ final class SalidaAApple {
      * @param estado the `state` of the sign-in, as the web app sent it to Apple
      */
     static void apunta(Context contexto, String estado) {
-        NOTA.apunta(contexto, estado, reloj.getAsLong());
+        NOTA.apunta(contexto, estado);
     }
 
     /**
      * Spends the note, if this is its return.
      *
-     * @param estado the `state` the return brings
+     * @param estado the `state` the return brings. None: the API could not check it
+     *     and only sends an error (`?error=generic`); that return spends any fresh
+     *     note, so the page shows its error instead of the app staying silent.
+     *     VueltaDeApple takes no ticket without a `state`
      * @return true if the user left for Apple less than NotaDeSalida.VIDA_MS ago with
-     *     that same `state`
+     *     that same `state`, or with any when the return brings none
      */
     static boolean gasta(Context contexto, String estado) {
-        return NOTA.gasta(contexto, estado, reloj.getAsLong());
+        return estado == null ? NOTA.gastaSiSigueViva(contexto) : NOTA.gasta(contexto, estado);
     }
 
     /** Removes the note, whatever it says */

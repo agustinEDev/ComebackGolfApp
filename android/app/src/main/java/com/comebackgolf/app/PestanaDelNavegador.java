@@ -1,7 +1,10 @@
 package com.comebackgolf.app;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import androidx.browser.customtabs.CustomTabsClient;
 import androidx.browser.customtabs.CustomTabsIntent;
 import java.util.Arrays;
@@ -48,6 +51,24 @@ final class PestanaDelNavegador {
         } catch (RuntimeException noSeAbrio) {
             // The browser went away or refused the Intent
             return false;
+        }
+    }
+
+    /**
+     * No browser shows Custom Tabs: the default browser, as a plain page. Only the
+     * default one (Android 11 and later): with none set, Android would show a chooser
+     * that lists any app claiming the provider's address, so nothing opens instead.
+     * Older Androids have no way to ask for that: a chooser, as Capacitor would show.
+     */
+    static void enElNavegador(Activity actividad, Uri url) {
+        Intent navegador = new Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            navegador.addFlags(Intent.FLAG_ACTIVITY_REQUIRE_DEFAULT);
+        }
+        try {
+            actividad.startActivity(navegador);
+        } catch (ActivityNotFoundException sinNavegador) {
+            // No default browser, or none at all: nothing opens, and the WebView stays
         }
     }
 }

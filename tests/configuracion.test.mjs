@@ -317,9 +317,18 @@ test("Apple's return takes only ticket, state and error, each in the API's form"
   assert.equal(formas.ticket, '"[A-Za-z0-9._-]{1," + LARGO_DEL_TICKET + "}"');
   assert.equal(formas.error, '"[a-z_]{1," + LARGO_DEL_ERROR + "}"');
   assert.equal(formas.state, '"(login|link):[0-9a-f]{32}\\\\.app"');
-  // The API's own limits
+  // The API's own limits, written here by hand: if the API changes them, change
+  // these. LARGO_DEL_TICKET is LONGITUD_MAXIMA_DEL_TICKET of
+  // src/modules/user/application/dto/apple_dto.py (the longest ticket of
+  // infrastructure/security/sello_de_vuelta.py, 2095, rounded up); LARGO_DEL_ERROR
+  // is TOPE_DEL_ERROR of infrastructure/api/v1/apple_callback_routes.py
   assert.match(vuelta, /LARGO_DEL_TICKET = 2100;/);
   assert.match(vuelta, /LARGO_DEL_ERROR = 64;/);
+  // A ticket only with its state: a stateless return spends any awaited Apple trip
+  assert.match(
+    vuelta,
+    /valores\.containsKey\("ticket"\) && !valores\.containsKey\("state"\)/,
+  );
   // Exactly one of ticket and error, and the query written again by the app
   assert.match(
     vuelta,
@@ -365,6 +374,20 @@ test('Google is sent to a browser by name, and a return is only taken while one 
     /pestana\.intent\.setPackage\(navegador\);/,
   );
   assert.match(plugin, /PestanaDelNavegador\.abre\(getActivity\(\), url\)/);
+  // With no Custom Tabs, only the default browser (Android 11+), never a chooser
+  const pestana = lee(`${PAQUETE}/PestanaDelNavegador.java`);
+  assert.match(
+    pestana,
+    /if \(Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.R\) \{\s*navegador\.addFlags\(Intent\.FLAG_ACTIVITY_REQUIRE_DEFAULT\);/,
+  );
+  assert.match(pestana, /addCategory\(Intent\.CATEGORY_BROWSABLE\)/);
+  for (const clase of ['GoogleEnPestanaPlugin', 'AppleEnPestanaPlugin']) {
+    assert.match(
+      lee(`${PAQUETE}/${clase}.java`),
+      /PestanaDelNavegador\.enElNavegador\(getActivity\(\), url\);/,
+      clase,
+    );
+  }
   assert.match(
     plugin,
     /SalidaAGoogle\.apunta\(getContext\(\), url\.getQueryParameter\("state"\)\);/,

@@ -34,13 +34,13 @@ public class SalidaAGoogleTest {
     public void limpia() {
         contexto = RuntimeEnvironment.getApplication();
         ahora = 1_800_000_000_000L;
-        SalidaAGoogle.reloj = () -> ahora;
+        NotaDeSalida.reloj = () -> ahora;
         SalidaAGoogle.olvida(contexto);
     }
 
     @After
     public void elRelojDeVerdad() {
-        SalidaAGoogle.reloj = System::currentTimeMillis;
+        NotaDeSalida.reloj = System::currentTimeMillis;
     }
 
     /** The clock of the note, which the tests move by hand */
@@ -66,11 +66,11 @@ public class SalidaAGoogleTest {
     @Test
     public void s3ItLastsTenMinutesToTheMillisecond() {
         SalidaAGoogle.apunta(contexto, ESTADO);
-        pasan(SalidaAGoogle.VIDA_MS);
+        pasan(NotaDeSalida.VIDA_MS);
         assertTrue(SalidaAGoogle.gasta(contexto, ESTADO));
 
         SalidaAGoogle.apunta(contexto, ESTADO);
-        pasan(SalidaAGoogle.VIDA_MS + 1);
+        pasan(NotaDeSalida.VIDA_MS + 1);
         assertFalse(SalidaAGoogle.gasta(contexto, ESTADO));
         // And an expired note is gone, not kept for later
         assertFalse(SalidaAGoogle.gasta(contexto, ESTADO));
@@ -78,15 +78,15 @@ public class SalidaAGoogleTest {
 
     @Test
     public void s3TheLifeIsTheOneOfTheWebAppSecrets() {
-        assertTrue(SalidaAGoogle.VIDA_MS == 10 * 60 * 1000L);
+        assertTrue(NotaDeSalida.VIDA_MS == 10 * 60 * 1000L);
     }
 
     @Test
     public void s4ANewTripReplacesTheNote() {
         SalidaAGoogle.apunta(contexto, ESTADO);
-        pasan(SalidaAGoogle.VIDA_MS - 1);
+        pasan(NotaDeSalida.VIDA_MS - 1);
         SalidaAGoogle.apunta(contexto, ESTADO);
-        pasan(SalidaAGoogle.VIDA_MS - 1);
+        pasan(NotaDeSalida.VIDA_MS - 1);
 
         assertTrue(SalidaAGoogle.gasta(contexto, ESTADO));
     }
@@ -116,10 +116,10 @@ public class SalidaAGoogleTest {
 
     @Test
     public void byDefaultTheClockIsTheOneOfTheDevice() {
-        SalidaAGoogle.reloj = System::currentTimeMillis;
+        NotaDeSalida.reloj = System::currentTimeMillis;
         long antes = System.currentTimeMillis();
 
-        long suya = SalidaAGoogle.reloj.getAsLong();
+        long suya = NotaDeSalida.reloj.getAsLong();
 
         assertTrue(suya >= antes && suya <= System.currentTimeMillis());
     }
@@ -151,10 +151,10 @@ public class SalidaAGoogleTest {
     @Test
     public void s7AnExpiredNoteIsRemovedWhateverTheStateOfTheReturn() {
         SalidaAGoogle.apunta(contexto, ESTADO);
-        pasan(SalidaAGoogle.VIDA_MS + 1);
+        pasan(NotaDeSalida.VIDA_MS + 1);
 
         assertFalse(SalidaAGoogle.gasta(contexto, "otro"));
-        pasan(-SalidaAGoogle.VIDA_MS);
+        pasan(-NotaDeSalida.VIDA_MS);
 
         // It was removed, not kept: with the clock back it is not there
         assertFalse(SalidaAGoogle.gasta(contexto, ESTADO));
@@ -185,7 +185,7 @@ public class SalidaAGoogleTest {
         for (Runnable acabar : new Runnable[] {
             () -> SalidaAGoogle.gasta(contexto, ESTADO),
             () -> {
-                pasan(SalidaAGoogle.VIDA_MS + 1);
+                pasan(NotaDeSalida.VIDA_MS + 1);
                 SalidaAGoogle.gasta(contexto, ESTADO);
             },
             () -> SalidaAGoogle.olvida(contexto),
