@@ -1,7 +1,6 @@
 package com.comebackgolf.app;
 
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -77,8 +76,9 @@ final class PestanaDelNavegador {
         try {
             actividad.startActivity(navegador);
             return true;
-        } catch (ActivityNotFoundException sinNavegador) {
-            // No default browser, or none at all: nothing opens, and the WebView stays
+        } catch (RuntimeException noSeAbrio) {
+            // No default browser, none at all, or one the system will not let the app
+            // start: nothing opens, and the WebView stays
             return false;
         }
     }

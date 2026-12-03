@@ -324,10 +324,12 @@ test("Apple's return takes only ticket, state and error, each in the API's form"
   // is TOPE_DEL_ERROR of infrastructure/api/v1/apple_callback_routes.py
   assert.match(vuelta, /LARGO_DEL_TICKET = 2100;/);
   assert.match(vuelta, /LARGO_DEL_ERROR = 64;/);
-  // A ticket only with its state: a stateless return gets in while Apple is awaited
+  // Without a state only `error=generic` (the API's ERROR_GENERICO, what it sends
+  // when it could not check the state); it gets in while Apple is awaited
+  assert.match(vuelta, /ERROR_SIN_ESTADO = "generic";/);
   assert.match(
     vuelta,
-    /valores\.containsKey\("ticket"\) && !valores\.containsKey\("state"\)/,
+    /!valores\.containsKey\("state"\) && !ERROR_SIN_ESTADO\.equals\(valores\.get\("error"\)\)/,
   );
   // Exactly one of ticket and error, and the query written again by the app
   assert.match(

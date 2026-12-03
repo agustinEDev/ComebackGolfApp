@@ -68,6 +68,7 @@ quick rounds and hole-by-hole scoring that keeps working without coverage.
 - [Getting started](#-getting-started)
 - [Project structure](#-project-structure)
 - [Icons and launch screen](#-icons-and-launch-screen)
+- [Sign in with Apple on Android](#-sign-in-with-apple-on-android)
 - [Release bundle for Google Play](#-release-bundle-for-google-play)
 - [iOS](#-ios)
 - [Roadmap](#%EF%B8%8F-roadmap)
@@ -210,8 +211,12 @@ site; it would take an `https` server on a host listed in `WKAppBoundDomains`.
 capacitor.config.json      the app: identifier, the web app it loads, its start path
 www/                       the local pages (the error page, and the one Capacitor requires)
 android/                   the Android project
-  app/src/main/java/…      MainActivity, the blocking plugins, and Google's sign-in
-                           (GoogleEnPestanaPlugin opens it, VueltaDeGoogle takes its return)
+  app/src/main/java/…      MainActivity, the blocking plugins, and the sign-ins:
+                           Google's (GoogleEnPestanaPlugin opens it, VueltaDeGoogle takes
+                           its return, SalidaAGoogle waits for it) and Apple's
+                           (AppleEnPestanaPlugin, VueltaDeApple, SalidaAApple), with what
+                           they share: PestanaDelNavegador (the Custom Tab), VueltaAlSitio
+                           (the site and path of a return), NotaDeSalida (the wait)
   app/src/test/java/…      Robolectric tests
 ios/App/                   the iOS project
   App/                     MainViewController, the same plugins in Swift, SoloElSitio
@@ -264,8 +269,10 @@ What to know about it:
 - **Leaving Google's page and coming back through the app icon closes the tab**, and the
   sign-in starts again (the activity is `singleTask`). Coming back through the recent
   apps keeps it.
-- **With no browser that shows Custom Tabs**, the page opens in whatever browser Android
-  offers, as any other site does.
+- **With no browser that shows Custom Tabs**, the page opens in the default browser, and
+  only in it on Android 11 and later (older ones may show a chooser). If nothing opens
+  (no default browser set, or none at all), the trip is forgotten and the button works
+  again. Apple's sign-in does the same ([Android Sign in with Apple](#-sign-in-with-apple-on-android)).
 - Still to try on a device: an account with two-step verification, a default browser
   other than Chrome, and Android killing the app while the tab is open.
 
@@ -277,6 +284,17 @@ that signs the app. Until that file exists, a test device approves the link by h
 ```bash
 adb shell pm set-app-links --package com.comebackgolf.app 1 www.comebackgolf.com
 ```
+
+## 🍏 Sign in with Apple on Android
+
+Android has no system sheet for Apple, so inside the app the web app signs in with Apple
+through Apple's web page, as it does with Google: the page opens in a Custom Tab
+(`AppleEnPestanaPlugin`, no methods), Apple answers the API, and the API sends the tab to
+the app's own return, `https://www.comebackgolf.com/auth/apple/app-callback`, through a
+verified App Link. The app loads it only with `ticket`, `state` and `error` in the API's
+form and only while it is waiting for that sign-in. No change in the web app. The flow,
+what to set up before releasing, the known limits and what to try on a phone are in
+[docs/android-apple-sign-in.md](docs/android-apple-sign-in.md).
 
 ## 📦 Release bundle for Google Play
 

@@ -19,10 +19,11 @@ import java.util.regex.Pattern;
  * Any app can send this Intent. So nothing in it is trusted, and only three keys are
  * taken, each once, each with the form the API writes: `ticket` (base64url and dots),
  * `state` (`login|link:<32 hex>.app`) and `error` (lowercase and underscores). Exactly
- * one of `ticket` and `error`, and a ticket only with its `state` (an error may come
- * without one: the API could not check it). Anything else, and the Intent is ignored. The page that
- * loads still rejects a `state` that is not the one that WebView stored, and a ticket
- * is useless without the nonce, which never leaves the WebView.
+ * one of `ticket` and `error`, and a `state` with either, except `error=generic`
+ * alone (the API could not check the state). Anything else, and the Intent is
+ * ignored. The page that loads still rejects a `state` that is not the one that
+ * WebView stored, and a ticket is useless without the nonce, which never leaves the
+ * WebView.
  */
 final class VueltaDeApple {
 
@@ -34,6 +35,9 @@ final class VueltaDeApple {
 
     /** The longest error the API reads (its TOPE_DEL_ERROR) */
     static final int LARGO_DEL_ERROR = 64;
+
+    /** The only return the API writes with no `state` (its ERROR_GENERICO) */
+    static final String ERROR_SIN_ESTADO = "generic";
 
     /** In the order they are written back */
     private static final String[] CLAVES = { "ticket", "error", "state" };
@@ -83,8 +87,9 @@ final class VueltaDeApple {
         if (valores.containsKey("ticket") == valores.containsKey("error")) {
             return null;
         }
-        // A ticket always comes with its state; only an error may come without one
-        if (valores.containsKey("ticket") && !valores.containsKey("state")) {
+        // A ticket always comes with its state; without one, only the error the API
+        // writes when it could not check the state
+        if (!valores.containsKey("state") && !ERROR_SIN_ESTADO.equals(valores.get("error"))) {
             return null;
         }
         // Written again by the app, escaped: only what was checked reaches the page

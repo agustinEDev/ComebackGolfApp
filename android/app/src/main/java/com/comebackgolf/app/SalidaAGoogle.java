@@ -26,8 +26,8 @@ final class SalidaAGoogle {
      * Spends the note, if this is its return.
      *
      * @param estado the `state` the return brings
-     * @return true if the user left for Google less than NotaDeSalida.VIDA_MS ago with that same
-     *     `state` (see NotaDeSalida.gasta)
+     * @return true if the user left for Google less than NotaDeSalida.VIDA_MS ago with
+     *     that same `state` (see NotaDeSalida.gasta)
      */
     static boolean gasta(Context contexto, String estado) {
         return NOTA.gasta(contexto, estado);

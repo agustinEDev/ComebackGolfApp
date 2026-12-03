@@ -16,7 +16,8 @@ import org.robolectric.RobolectricTestRunner;
  * carry:
  *
  *   A1  ticket and state, or error and state, as the API writes them | loaded, rebuilt
- *   A2  error with no state (the API could not check it)             | accepted (the page shows its error)
+ *   A2  `error=generic` with no state (the API could not check it)   | accepted (the page shows its error)
+ *   A2  any other error with no state                                | ignored: the API never writes it
  *   A2  a ticket with no state                                       | ignored: the API never writes it
  *   A3  another path, the web's own one included, or another site     | ignored
  *   A4  any other key, a key twice, an escaped key                    | ignored
@@ -77,6 +78,16 @@ public class VueltaDeAppleTest {
     @Test
     public void a2AnErrorWithNoStateIsAccepted() {
         assertEquals(BUENA + "?error=generic", de(BUENA + "?error=generic"));
+    }
+
+    @Test
+    public void a2OnlyTheGenericErrorComesWithNoState() {
+        // The API only sends `generic` when it could not check the state
+        for (String error : new String[] { "user_cancelled_authorize", "otro", "genericx", "generi" }) {
+            assertNull(error, de(BUENA + "?error=" + error));
+            // With its state, any error of that form is still the page's to show
+            assertEquals(BUENA + "?error=" + error + "&state=" + ESTADO, de(BUENA + "?error=" + error + "&state=" + ESTADO));
+        }
     }
 
     @Test
@@ -166,8 +177,8 @@ public class VueltaDeAppleTest {
         assertNull(de(BUENA + "?ticket=" + ticket + "a&state=" + ESTADO));
 
         String error = "e".repeat(VueltaDeApple.LARGO_DEL_ERROR);
-        assertEquals(BUENA + "?error=" + error, de(BUENA + "?error=" + error));
-        assertNull(de(BUENA + "?error=" + error + "e"));
+        assertEquals(BUENA + "?error=" + error + "&state=" + ESTADO, de(BUENA + "?error=" + error + "&state=" + ESTADO));
+        assertNull(de(BUENA + "?error=" + error + "e&state=" + ESTADO));
     }
 
     @Test

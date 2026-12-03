@@ -81,7 +81,7 @@ public class AppleEnPestanaPluginTest {
 
     /** Whether the return of the sign-in of APPLE is expected. It spends the note. */
     private static boolean seEsperaUnaVuelta() {
-        return SalidaAApple.gasta(RuntimeEnvironment.getApplication(), ESTADO);
+        return SalidaAApple.dejaPasar(RuntimeEnvironment.getApplication(), ESTADO);
     }
 
     private String ultimoScript() {
@@ -138,7 +138,7 @@ public class AppleEnPestanaPluginTest {
         plugin.shouldOverrideLoad(Uri.parse(APPLE));
 
         assertFalse(SalidaAGoogle.gasta(RuntimeEnvironment.getApplication(), ESTADO));
-        assertFalse(SalidaAApple.gasta(RuntimeEnvironment.getApplication(), "login:otro.app"));
+        assertFalse(SalidaAApple.dejaPasar(RuntimeEnvironment.getApplication(), "login:otro.app"));
         assertTrue(seEsperaUnaVuelta());
     }
 
@@ -216,7 +216,7 @@ public class AppleEnPestanaPluginTest {
         }
         assertNull(shadowOf(actividad).getNextStartedActivity());
         assertEquals(antes, cargada());
-        assertFalse(SalidaAApple.gasta(RuntimeEnvironment.getApplication(), "x"));
+        assertFalse(SalidaAApple.dejaPasar(RuntimeEnvironment.getApplication(), "x"));
     }
 
     @Test
@@ -245,7 +245,7 @@ public class AppleEnPestanaPluginTest {
         }
         assertNull(plugin.shouldOverrideLoad(null));
         assertNull(shadowOf(actividad).getNextStartedActivity());
-        assertFalse(SalidaAApple.gasta(RuntimeEnvironment.getApplication(), null));
+        assertFalse(SalidaAApple.dejaPasar(RuntimeEnvironment.getApplication(), null));
     }
 
     @Test

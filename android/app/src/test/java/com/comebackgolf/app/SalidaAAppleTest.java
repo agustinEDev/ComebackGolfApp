@@ -49,31 +49,31 @@ public class SalidaAAppleTest {
     public void t1AFreshNoteIsSpentOnceByItsOwnState() {
         SalidaAApple.apunta(contexto, ESTADO);
 
-        assertFalse(SalidaAApple.gasta(contexto, "link:0123456789abcdef0123456789abcdef.app"));
-        assertTrue(SalidaAApple.gasta(contexto, ESTADO));
-        assertFalse(SalidaAApple.gasta(contexto, ESTADO));
+        assertFalse(SalidaAApple.dejaPasar(contexto, "link:0123456789abcdef0123456789abcdef.app"));
+        assertTrue(SalidaAApple.dejaPasar(contexto, ESTADO));
+        assertFalse(SalidaAApple.dejaPasar(contexto, ESTADO));
     }
 
     @Test
     public void t2ItLastsTenMinutesToTheMillisecond() {
         SalidaAApple.apunta(contexto, ESTADO);
         ahora += NotaDeSalida.VIDA_MS;
-        assertTrue(SalidaAApple.gasta(contexto, ESTADO));
+        assertTrue(SalidaAApple.dejaPasar(contexto, ESTADO));
 
         SalidaAApple.apunta(contexto, ESTADO);
         ahora += NotaDeSalida.VIDA_MS + 1;
-        assertFalse(SalidaAApple.gasta(contexto, ESTADO));
+        assertFalse(SalidaAApple.dejaPasar(contexto, ESTADO));
     }
 
     @Test
     public void t3GooglesNoteAndApplesAreApart() {
         SalidaAGoogle.apunta(contexto, ESTADO);
-        assertFalse(SalidaAApple.gasta(contexto, ESTADO));
+        assertFalse(SalidaAApple.dejaPasar(contexto, ESTADO));
 
         SalidaAApple.apunta(contexto, ESTADO);
         // Apple's trip did not replace Google's, and spending one leaves the other
         assertTrue(SalidaAGoogle.gasta(contexto, ESTADO));
-        assertTrue(SalidaAApple.gasta(contexto, ESTADO));
+        assertTrue(SalidaAApple.dejaPasar(contexto, ESTADO));
     }
 
     @Test
@@ -123,7 +123,7 @@ public class SalidaAAppleTest {
 
         assertFalse(SalidaAApple.dejaPasar(contexto, "link:0123456789abcdef0123456789abcdef.app"));
         assertTrue(SalidaAApple.dejaPasar(contexto, ESTADO));
-        assertFalse(SalidaAApple.gasta(contexto, ESTADO));
+        assertFalse(SalidaAApple.dejaPasar(contexto, ESTADO));
     }
 
     @Test

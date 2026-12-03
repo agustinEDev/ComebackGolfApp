@@ -44,17 +44,18 @@ The same path as Google's, with no change in the web app:
 5. **`VueltaDeApple` checks the Intent** (`MainActivity.onNewIntent`): the site, the path
    and the scheme as Google's (`VueltaAlSitio`), and then a query of **only** `ticket`
    (`[A-Za-z0-9._-]`, up to 2100), `state` (`(login|link):<32 hex>.app`) and `error`
-   (`[a-z_]`, up to 64), each once, exactly one of `ticket` and `error`, and a ticket
-   only with its `state`. The address is rebuilt from those values and loaded in the
-   WebView only if its `state` is the one of the trip in flight (`SalidaAApple.gasta`),
-   once. A replay from the recent apps is ignored.
-   - **An error with no `state`** (`?error=generic`: the API could not read or check
-     the state Apple posted) is loaded while any Apple trip is awaited, **without
+   (`[a-z_]`, up to 64), each once, exactly one of `ticket` and `error`, and always a
+   `state` but in one case (below). The address is rebuilt from those values and
+   loaded in the WebView only if its `state` is the one of the trip in flight
+   (`SalidaAApple.dejaPasar`, which spends it), once. A replay from the recent apps is
+   ignored.
+   - **`error=generic` with no `state`**, the only return the API writes without one
+     (it could not read or check the state Apple posted), is loaded while any Apple trip is awaited, **without
      spending it** (`SalidaAApple.dejaPasar`): the page shows its generic error instead
      of the app staying silent. Any app can send that Intent, so it must not use up the
      wait: a forged one only shows an error page, and the real return (with its ticket
      and `state`) still gets in afterwards. Without an awaited trip it is ignored like
-     any other.
+     any other, and so is any other return with no `state`.
 6. **The page** `/auth/apple/app-callback` (web `AppleCallback.jsx`) checks the `state`
    against `localStorage` and posts the ticket with its raw nonce to the API.
 
@@ -81,9 +82,12 @@ App Link, through the same checks.
   (`form-action 'self'`) keeps its pages from doing it.
 - **No frame information.** `shouldOverrideLoad` gets only the address, not whether
   the navigation is of the main frame or of an iframe: a frame navigating to Apple's
-  authorization would also open the tab (and note a trip). The site sends
-  `frame-ancestors 'none'` and frames nothing of Apple's, and Apple's page refuses to
-  be framed.
+  (or Google's) authorization would also open the tab and note a trip. What prevents
+  it is the site: its Content-Security-Policy in production has no `frame-src`, so
+  frames fall back to `child-src 'self' blob:` (checked on 3 December 2026 with
+  `curl -sI https://www.comebackgolf.com/ | grep -i content-security-policy`): no
+  frame of another origin can load, and the web app embeds no third-party frame (no
+  `<iframe>` in its sources). If the site ever embeds one, this limit comes back.
 - **Android 10 and older**: with no browser that shows Custom Tabs, the system may
   show a chooser instead of the default browser (`FLAG_ACTIVITY_REQUIRE_DEFAULT` came
   with Android 11).
