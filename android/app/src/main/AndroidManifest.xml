@@ -73,6 +73,32 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <!-- Push notifications (web ADR-018, API ADR-063). Firebase hands the app what
+             arrives with the app open; not exported, only Firebase starts it -->
+        <service
+            android:name=".ServicioDeAvisos"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!-- What Firebase uses for the notifications it shows by itself (app in the
+             background): the app's channel, its monochrome monogram and the brand colour -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="@string/id_del_canal_de_avisos" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_aviso" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/color_de_los_avisos" />
+        <!-- No token until the web app asks for one (`pide`), with the permission granted -->
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
+            android:value="false" />
     </application>
 
     <!-- To find the browser that shows Custom Tabs, and else the default browser, so
@@ -96,4 +122,6 @@
     <!-- The hole map and the distance to the green (geolocation in the web app), foreground only -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Push notifications: asked from Android 13 when the web app asks for it, never at launch -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

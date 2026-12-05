@@ -6,4 +6,8 @@
     <string name="title_activity_main">Comeback</string>
     <string name="package_name">com.comebackgolf.app</string>
     <string name="custom_url_scheme">com.comebackgolf.app</string>
+    <!-- The one notification channel, as the phone's settings show it (CanalDeAvisos) -->
+    <string name="canal_de_avisos">Avisos de Comeback Golf</string>
+    <!-- Its id, for Firebase's default channel in the manifest: never changes -->
+    <string name="id_del_canal_de_avisos" translatable="false">avisos</string>
 </resources>

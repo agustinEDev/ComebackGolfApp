@@ -207,7 +207,8 @@ final class PuertaDelPuenteTests: XCTestCase {
         XCTAssertTrue(PuertaDelPuente.deja(tipo: "message", plugin: "BarrasDelSistema"))
         XCTAssertTrue(PuertaDelPuente.deja(tipo: "message", plugin: "Console"))
         XCTAssertTrue(PuertaDelPuente.deja(tipo: "message", plugin: "EntrarConApple"))
-        XCTAssertEqual(PuertaDelPuente.permitidos, ["BarrasDelSistema", "Console", "EntrarConApple"])
+        XCTAssertTrue(PuertaDelPuente.deja(tipo: "message", plugin: "AvisosDelMovil"))
+        XCTAssertEqual(PuertaDelPuente.permitidos, ["AvisosDelMovil", "BarrasDelSistema", "Console", "EntrarConApple"])
     }
 
     func testNoPluginIsReachedByItsClassNameOrAnyOtherName() {
@@ -217,7 +218,8 @@ final class PuertaDelPuenteTests: XCTestCase {
             "CAPConsolePlugin", "BlockedHttpPlugin", "BarrasDelSistemaPlugin", "GoogleEnPestanaPlugin",
             "CapacitorHttp", "CapacitorCookies", "WebView", "SystemBars", "GoogleEnPestana",
             "App", "", "barrasdelsistema", "BarrasDelSistema ", "Console\u{0}",
-            "EntrarConApplePlugin", "entrarconapple", "EntrarConApple "
+            "EntrarConApplePlugin", "entrarconapple", "EntrarConApple ",
+            "AvisosDelMovilPlugin", "avisosdelmovil", "AvisosDelMovil "
         ] {
             XCTAssertFalse(PuertaDelPuente.deja(tipo: "message", plugin: plugin), plugin)
         }

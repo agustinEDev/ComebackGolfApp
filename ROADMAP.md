@@ -8,6 +8,7 @@
    API, add the address in the Google Cloud console, and publish `assetlinks.json` with
    the fingerprint of the signing key.
 3. **iOS on the App Store.** Sign in with Apple, and native features beyond the web app
-   (push notifications, the badge on the icon, sharing).
+   (push notifications and the badge on the icon, built in iOS 1.1 and Android 1.2;
+   sharing).
 4. **App Links and Universal Links.** Links in the emails open the app instead of the
    browser.

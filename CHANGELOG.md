@@ -6,6 +6,28 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 
 ## [Unreleased]
 
+iOS 1.1 (build 2) and Android 1.2 (`versionCode` 3): push notifications. Needs the API with
+ADR-063 and ADR-064 and the web app with ADR-018 in production first.
+
+### Added
+
+- **Push notifications and the icon number.** A plugin, `AvisosDelMovil`, with what the web
+  app expects (web ADR-018): `estado()` (`concedido`, `denegado` or `sin_preguntar`, never
+  asks), `pide()` (asks once and, granted, returns the token: APNs in lowercase hex with its
+  environment, `sandbox` or `production`, read from the profile the build carries; FCM on
+  Android; rejects with `fallo` or after 20 s with `tiempo`), `ponNumero({numero})` (0 to 99;
+  on Android 0 removes the app's notifications, as Android has no number of its own),
+  `abreAjustes()` and the event `avisoTocado` with the `route` of a tapped notification
+  (a path that starts with `/`, kept until the web app listens when the tap opened the app;
+  replays from the recent apps ignored). With the app open a notification shows without
+  sound. iOS: APNs only, the `aps-environment` entitlement, the app's own notification
+  center delegate set at launch (Capacitor's router off), and the plugin is the fourth the
+  bridge lets through by name. Android: Firebase Cloud Messaging only (pinned BoM, no
+  token until asked), a service that is not exported, `POST_NOTIFICATIONS`, the channel
+  «Avisos de Comeback Golf» and a monochrome monogram on Deep Forest. Without
+  `google-services.json` (never committed) the app builds and has no push
+  (`docs/push-notifications.md`).
+
 ## [1.1.0] - 2026-12-03
 
 Android `versionCode` 2 (`versionName` 1.1): the first Play build with Sign in with Apple. Needs API 2.86.0 and web 2.100.0, already in production.

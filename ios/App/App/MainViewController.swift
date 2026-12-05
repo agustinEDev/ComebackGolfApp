@@ -28,6 +28,8 @@ class MainViewController: CAPBridgeViewController {
         // Apple's sign-in sheet, and appleid.apple.com kept out of the WebView (see the class)
         bridge.registerPluginInstance(EntrarConApplePlugin())
         bridge.registerPluginInstance(BarrasDelSistemaPlugin())
+        // Push notifications and the icon number (web ADR-018)
+        bridge.registerPluginInstance(AvisosDelMovilPlugin())
 
         soloElSitioLlegaAlPuente(bridge)
         cierraLasPreguntasDeCapacitor(bridge)

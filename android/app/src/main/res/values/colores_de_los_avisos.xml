@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The accent of a notification: the white monogram on Deep Forest, the brand's
+         dark green (cbg-deep-forest in the web app). Acid Lime would leave it unreadable -->
+    <color name="color_de_los_avisos">#222D24</color>
+</resources>

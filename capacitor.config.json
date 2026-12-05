@@ -14,7 +14,8 @@
   },
   "ios": {
     "limitsNavigationsToAppBoundDomains": true,
-    "loggingBehavior": "none"
+    "loggingBehavior": "none",
+    "handleApplicationNotifications": false
   },
   "plugins": {
     "CapacitorHttp": {
