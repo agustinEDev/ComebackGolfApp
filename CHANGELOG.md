@@ -24,7 +24,9 @@ ADR-063 and ADR-064 and the web app with ADR-018 in production first.
   center delegate set at launch (Capacitor's router off), and the plugin is the fourth the
   bridge lets through by name. Android: Firebase Cloud Messaging only (pinned BoM, no
   token until asked), a service that is not exported, `POST_NOTIFICATIONS`, the channel
-  «Avisos de Comeback Golf» and a monochrome monogram on Deep Forest. Without
+  «Avisos de Comeback Golf» (high importance: a heads-up banner with sound, as on iOS), a
+  monochrome monogram on Deep Forest, and the silent badge message with `"0"` removing the
+  app's notifications from the tray (nothing pending, also when seen elsewhere). Without
   `google-services.json` (never committed) the app builds and has no push
   (`docs/push-notifications.md`).
 

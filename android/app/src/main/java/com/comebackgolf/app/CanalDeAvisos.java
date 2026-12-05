@@ -28,11 +28,16 @@ final class CanalDeAvisos {
 
     private CanalDeAvisos() {}
 
-    /** Creates the channel, or renames it in the language of the phone. Idempotent. */
+    /**
+     * Creates the channel, or renames it in the language of the phone. Idempotent.
+     * High importance: a heads-up banner with sound, as on iOS (owner, 6 Dec 2026). Android
+     * keeps the importance a channel was created with, so changing it later would need a
+     * new id: this one was never released with another importance.
+     */
     static void crea(Context contexto) {
         // Before Android 8 there are no channels: the compat library does nothing there
         NotificationManagerCompat.from(contexto).createNotificationChannel(
-            new NotificationChannelCompat.Builder(ID, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+            new NotificationChannelCompat.Builder(ID, NotificationManagerCompat.IMPORTANCE_HIGH)
                 .setName(contexto.getString(R.string.canal_de_avisos))
                 .build()
         );

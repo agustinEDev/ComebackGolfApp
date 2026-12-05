@@ -32,7 +32,8 @@ import org.robolectric.shadows.ShadowPendingIntent;
  *   S1   | notification (body, count, data.route)       | shown on «avisos», silent, with its
  *        |                                              | number; tapping opens the app with
  *        |                                              | the route
- *   S2   | data only (data.badge)                       | nothing shown
+ *   S2   | data only (data.badge)                       | nothing shown; with "0" the app's
+ *        |                                              | notifications leave the tray
  *   S3   | notification with a route not starting /     | shown, the tap carries no route
  *   S4   | notification, permission not granted         | nothing shown
  *   S5   | a new token                                  | nothing kept, nothing shown
@@ -104,11 +105,47 @@ public class ServicioDeAvisosTest {
         assertEquals("/matches/9", AvisoTocado.de(abre));
     }
 
+    private static void avisoEnLaBandeja(int id) {
+        NotificationManager gestor = app().getSystemService(NotificationManager.class);
+        gestor.notify(id, new Notification.Builder(app(), CanalDeAvisos.ID).setSmallIcon(R.drawable.ic_aviso).build());
+    }
+
     @Test
     public void elMensajeSilenciosoDelNumeroNoMuestraNada() {
         servicio.onMessageReceived(mensaje(null, null, null, "3"));
 
         assertTrue(enLaBandeja().isEmpty());
+    }
+
+    @Test
+    public void unNumeroDistintoDeCeroNoQuitaLosAvisos() {
+        avisoEnLaBandeja(1);
+        avisoEnLaBandeja(2);
+        for (String badge : new String[] { "3", "1", "00", " 0", "", null }) {
+            servicio.onMessageReceived(mensaje(null, null, null, badge));
+        }
+
+        assertEquals(2, enLaBandeja().size());
+    }
+
+    @Test
+    public void elNumeroACeroQuitaLosAvisosDeLaBandeja() {
+        avisoEnLaBandeja(1);
+        avisoEnLaBandeja(2);
+
+        servicio.onMessageReceived(mensaje(null, null, null, "0"));
+
+        assertTrue(enLaBandeja().isEmpty());
+    }
+
+    @Test
+    public void unAvisoConNumeroCeroNoQuitaLaBandeja() {
+        // Only the silent message clears: a visible notification is shown as it comes
+        avisoEnLaBandeja(1);
+
+        servicio.onMessageReceived(mensaje("Hola", "0", "/", "0"));
+
+        assertEquals(2, enLaBandeja().size());
     }
 
     @Test

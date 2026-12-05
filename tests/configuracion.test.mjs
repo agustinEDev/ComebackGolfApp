@@ -1610,15 +1610,31 @@ test("push: Firebase's notifications use the app's channel, monogram and colour"
   );
 });
 
+test('push: a high importance channel, and the silent zero badge clears the tray', () => {
+  // A heads-up banner with sound, as on iOS. Android keeps the importance a channel
+  // was created with: changing it after a release needs a new id
+  const canal = lee(`${PAQUETE}/CanalDeAvisos.java`);
+  assert.match(
+    canal,
+    /new NotificationChannelCompat\.Builder\(ID, NotificationManagerCompat\.IMPORTANCE_HIGH\)/,
+  );
+  assert.doesNotMatch(canal, /IMPORTANCE_(DEFAULT|LOW|MIN|NONE)/);
+  // Android has no icon number but the notifications waiting: "0" (a string in the
+  // API's data) removes them, only for the silent message
+  const servicio = lee(`${PAQUETE}/ServicioDeAvisos.java`);
+  assert.match(servicio, /NUMERO = "badge";/);
+  assert.match(servicio, /NUMERO_CERO = "0";/);
+  assert.match(
+    servicio,
+    /if \(aviso == null\) \{\s*if \(NUMERO_CERO\.equals\(mensaje\.getData\(\)\.get\(NUMERO\)\)\) \{\s*NotificationManagerCompat\.from\(this\)\.cancelAll\(\);\s*\}\s*return;\s*\}/,
+  );
+});
+
 test('push: with the app open, the notification shows without sound', () => {
   // Android: the app shows it itself, silent, on the same channel
   const canal = lee(`${PAQUETE}/CanalDeAvisos.java`);
   assert.match(canal, /\.setSilent\(true\)/);
   assert.match(canal, /PendingIntent\.FLAG_IMMUTABLE/);
-  assert.match(
-    lee(`${PAQUETE}/ServicioDeAvisos.java`),
-    /if \(aviso == null\) \{\s*return;\s*\}/,
-  );
   // iOS: banner, number and list, never sound
   assert.match(
     REGLAS_AVISOS,

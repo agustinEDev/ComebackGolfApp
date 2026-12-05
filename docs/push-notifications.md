@@ -12,13 +12,13 @@ side of each: the plugin `AvisosDelMovil`, iOS 1.1 (build 2) and Android 1.2 (co
 
 ## The contract (web ADR-018)
 
-| Member                | iOS                                                        | Android                                                                          |
-| --------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `estado()`            | `{permiso}` from the notification settings; never asks     | the same; before Android 13 the system grants it, so never `sin_preguntar`       |
-| `pide()`              | asks once; granted: APNs token in lowercase hex, `entorno` | asks once (Android 13+); granted: FCM token, no `entorno`                        |
-| `ponNumero({numero})` | `setBadgeCount`, 0 to 99                                   | 0 removes every notification of the app (the launcher dot goes); 1 to 99 nothing |
-| `abreAjustes()`       | the app's notification settings                            | the app's notification settings (Android 7: the app's page)                      |
-| event `avisoTocado`   | `{ruta}` from `route` at the payload root                  | `{ruta}` from `data.route` (the `route` extra of the Intent)                     |
+| Member                | iOS                                                        | Android                                                                                                                           |
+| --------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `estado()`            | `{permiso}` from the notification settings; never asks     | the same; before Android 13 the system grants it, so never `sin_preguntar`                                                        |
+| `pide()`              | asks once; granted: APNs token in lowercase hex, `entorno` | asks once (Android 13+); granted: FCM token, no `entorno`                                                                         |
+| `ponNumero({numero})` | `setBadgeCount`, 0 to 99                                   | 0 removes every notification of the app (the launcher dot goes); 1 to 99 nothing; the silent message with badge `"0"` also clears |
+| `abreAjustes()`       | the app's notification settings                            | the app's notification settings (Android 7: the app's page)                                                                       |
+| event `avisoTocado`   | `{ruta}` from `route` at the payload root                  | `{ruta}` from `data.route` (the `route` extra of the Intent)                                                                      |
 
 `pide()` resolves `{permiso, token?, plataforma, entorno?}` and rejects with the code
 `fallo` (APNs or FCM failed) or `tiempo` (no token in 20 s). A route is only taken when it
@@ -42,10 +42,13 @@ is kept until the web app listens (`retainUntilConsumed`). Nothing is logged.
   Capacitor's router is off (`ios.handleApplicationNotifications: false`). No Firebase.
 - **Android.** Firebase Cloud Messaging only, from a pinned BoM, with automatic token
   creation off (no token until `pide`). With the app in the background Firebase shows
-  the notification itself on the channel «Avisos de Comeback Golf» (`avisos`, default
-  importance: sound, no pop-up), with the white monogram on Deep Forest. With the app
-  open the app shows it on the same channel, silent. The silent badge message does
-  nothing: Android has no icon number but the notifications waiting.
+  the notification itself on the channel «Avisos de Comeback Golf» (`avisos`, high
+  importance: a heads-up banner with sound, as on iOS), with the white monogram on Deep
+  Forest. Android keeps the importance a channel was created with: changing it after a
+  release needs a new channel id. With the app open the app shows it on the same
+  channel, silent. Android has no icon number but the notifications waiting, so the
+  silent badge message with `data.badge` `"0"` removes the app's notifications from the
+  tray (as `ponNumero(0)`); any other number does nothing.
 - **Android without `google-services.json`** (the CI, a fresh clone): the build works and
   the plugin answers `denegado`, no token.
 - **Android taps and other apps.** The launcher activity is exported, so any app can

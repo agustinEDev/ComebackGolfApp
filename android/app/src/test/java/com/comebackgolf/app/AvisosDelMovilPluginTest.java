@@ -527,7 +527,8 @@ public class AvisosDelMovilPluginTest {
         NotificationChannel canal = app().getSystemService(NotificationManager.class).getNotificationChannel("avisos");
         assertNotNull(canal);
         assertEquals("Avisos de Comeback Golf", canal.getName().toString());
-        assertEquals(NotificationManager.IMPORTANCE_DEFAULT, canal.getImportance());
+        // Heads-up banner and sound, like iOS (owner, 6 Dec 2026)
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, canal.getImportance());
     }
 
     @Test
