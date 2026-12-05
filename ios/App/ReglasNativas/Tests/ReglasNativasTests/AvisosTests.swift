@@ -20,6 +20,14 @@ import XCTest
    A10  | profile with aps-environment production       | production (ad hoc)
    A11  | profile with no aps-environment               | sandbox
    A12  | app open                                      | banner, badge and list, no sound
+   A13  | route "//host" or with a backslash            | nil
+   B1   | a tap before the plugin listens               | kept, delivered when it listens
+   B2   | a tap with the plugin listening               | delivered at once, nothing kept
+   B3   | two taps before it listens                    | the last one
+   E1   | several calls wait for APNs                   | one registration, every call answered
+   E2   | a call's 20 s run out                         | that call rejected, the others wait
+   E3   | APNs answers after a wait ran out             | the expired call is not answered again
+   E4   | a call after APNs answered                    | a new registration
  */
 final class AvisosTests: XCTestCase {
 
@@ -41,6 +49,10 @@ final class AvisosTests: XCTestCase {
         XCTAssertNil(Avisos.ruta("https://evil.example/"))
         XCTAssertNil(Avisos.ruta(42))
         XCTAssertNil(Avisos.ruta(["/a"]))
+        // Another host for a router, or a backslash a browser reads as a slash
+        XCTAssertNil(Avisos.ruta("//evil.example/"))
+        XCTAssertNil(Avisos.ruta("/\\evil.example"))
+        XCTAssertNil(Avisos.ruta("/matches\\9"))
     }
 
     func testTheIconNumberGoesFrom0To99() {
@@ -116,5 +128,79 @@ final class AvisosTests: XCTestCase {
     func testTheNamesTheWebAppUses() {
         XCTAssertEqual(Avisos.eventoDelToque, "avisoTocado")
         XCTAssertEqual(Avisos.plataforma, "IOS")
+    }
+}
+
+final class ToquesPendientesTests: XCTestCase {
+
+    func testATapBeforeTheListenerIsKeptUntilItListens() {
+        var toques = ToquesPendientes()
+        XCTAssertNil(toques.toca("/matches/3"))
+        XCTAssertEqual(toques.escucha(), "/matches/3")
+        // Delivered once
+        XCTAssertNil(toques.escucha())
+    }
+
+    func testWithTheListenerATapGoesAtOnce() {
+        var toques = ToquesPendientes()
+        XCTAssertNil(toques.escucha())
+        XCTAssertEqual(toques.toca("/matches/4"), "/matches/4")
+        XCTAssertNil(toques.escucha())
+    }
+
+    func testOnlyTheLastTapIsKept() {
+        var toques = ToquesPendientes()
+        XCTAssertNil(toques.toca("/a"))
+        XCTAssertNil(toques.toca("/b"))
+        XCTAssertEqual(toques.escucha(), "/b")
+    }
+}
+
+final class EsperaDelTokenTests: XCTestCase {
+
+    private final class Llamada {}
+
+    func testSeveralCallsShareOneRegistrationAndAllAreAnswered() {
+        var espera = EsperaDelToken<Llamada>()
+        let a = Llamada(), b = Llamada(), c = Llamada()
+        XCTAssertTrue(espera.espera(a))
+        XCTAssertFalse(espera.espera(b))
+        XCTAssertFalse(espera.espera(c))
+        let contestadas = espera.contesta()
+        XCTAssertEqual(contestadas.count, 3)
+        XCTAssertTrue(contestadas[0] === a && contestadas[1] === b && contestadas[2] === c)
+        XCTAssertTrue(espera.contesta().isEmpty)
+    }
+
+    func testAWaitThatRunsOutRejectsOnlyThatCall() {
+        var espera = EsperaDelToken<Llamada>()
+        let a = Llamada(), b = Llamada()
+        _ = espera.espera(a)
+        _ = espera.espera(b)
+        XCTAssertTrue(espera.caduca(a))
+        // Once: a second end of the same wait does nothing
+        XCTAssertFalse(espera.caduca(a))
+        let contestadas = espera.contesta()
+        XCTAssertEqual(contestadas.count, 1)
+        XCTAssertTrue(contestadas[0] === b)
+    }
+
+    func testAnAnsweredCallIsNotRejectedLater() {
+        var espera = EsperaDelToken<Llamada>()
+        let a = Llamada()
+        _ = espera.espera(a)
+        _ = espera.contesta()
+        XCTAssertFalse(espera.caduca(a))
+    }
+
+    func testACallAfterTheAnswerRegistersAgain() {
+        var espera = EsperaDelToken<Llamada>()
+        XCTAssertTrue(espera.espera(Llamada()))
+        _ = espera.contesta()
+        XCTAssertTrue(espera.espera(Llamada()))
+    }
+
+    func testTheWaitIsTwentySeconds() {
+        XCTAssertEqual(Avisos.esperaDelToken, 20)
     }
 }

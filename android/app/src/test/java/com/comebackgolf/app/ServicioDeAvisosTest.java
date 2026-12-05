@@ -10,6 +10,7 @@ import static org.robolectric.Shadows.shadowOf;
 import android.Manifest;
 import android.app.Application;
 import android.app.Notification;
+import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Intent;
 import android.os.Bundle;
@@ -29,7 +30,8 @@ import org.robolectric.shadows.ShadowPendingIntent;
  *
  *   case | message                                      | result
  *   -----|----------------------------------------------|----------------------------------
- *   S1   | notification (body, count, data.route)       | shown on «avisos», silent, with its
+ *   S1   | notification (body, count, data.route)       | shown on «avisos_app_abierta» (banner,
+ *        |                                              | no sound), with its
  *        |                                              | number; tapping opens the app with
  *        |                                              | the route
  *   S2   | data only (data.badge)                       | nothing shown; with "0" the app's
@@ -85,16 +87,19 @@ public class ServicioDeAvisosTest {
         List<Notification> avisos = enLaBandeja();
         assertEquals(1, avisos.size());
         Notification aviso = avisos.get(0);
-        assertEquals("avisos", aviso.getChannelId());
+        // Its own channel: a heads-up banner without sound (setSilent would drop the banner)
+        assertEquals("avisos_app_abierta", aviso.getChannelId());
         assertEquals("Te toca anotar el hoyo 3", aviso.extras.getString(Notification.EXTRA_TEXT));
         assertEquals("Comeback Golf", aviso.extras.getString(Notification.EXTRA_TITLE));
         assertEquals(4, aviso.number);
         assertEquals(R.drawable.ic_aviso, aviso.getSmallIcon().getResId());
         assertEquals(app().getColor(R.color.color_de_los_avisos), aviso.color);
-        // Silent: no sound, no vibration, no alert of its own
-        assertNull(aviso.sound);
-        assertNull(aviso.vibrate);
-        assertEquals(Notification.GROUP_ALERT_SUMMARY, aviso.getGroupAlertBehavior());
+        // It alerts (the banner): the quiet comes from its channel, not from the notification
+        assertEquals(Notification.GROUP_ALERT_ALL, aviso.getGroupAlertBehavior());
+        NotificationChannel canal = app().getSystemService(NotificationManager.class).getNotificationChannel("avisos_app_abierta");
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, canal.getImportance());
+        assertNull(canal.getSound());
+        assertFalse(canal.shouldVibrate());
         assertTrue((aviso.flags & Notification.FLAG_AUTO_CANCEL) != 0);
 
         ShadowPendingIntent alTocar = shadowOf(aviso.contentIntent);
@@ -197,5 +202,6 @@ public class ServicioDeAvisosTest {
     @Test
     public void elCanalExisteEnCuantoArrancaElServicio() {
         assertNotNull(app().getSystemService(NotificationManager.class).getNotificationChannel(CanalDeAvisos.ID));
+        assertNotNull(app().getSystemService(NotificationManager.class).getNotificationChannel(CanalDeAvisos.ID_APP_ABIERTA));
     }
 }

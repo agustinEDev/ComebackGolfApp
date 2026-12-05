@@ -526,9 +526,23 @@ public class AvisosDelMovilPluginTest {
     public void elCanalDeAvisosExisteDesdeElArranque() {
         NotificationChannel canal = app().getSystemService(NotificationManager.class).getNotificationChannel("avisos");
         assertNotNull(canal);
-        assertEquals("Avisos de Comeback Golf", canal.getName().toString());
+        assertEquals("Comeback Golf notifications", canal.getName().toString());
         // Heads-up banner and sound, like iOS (owner, 6 Dec 2026)
         assertEquals(NotificationManager.IMPORTANCE_HIGH, canal.getImportance());
+        assertNotNull(canal.getSound());
+        NotificationChannel abierta = app().getSystemService(NotificationManager.class).getNotificationChannel("avisos_app_abierta");
+        assertEquals("Comeback Golf notifications with the app open", abierta.getName().toString());
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, abierta.getImportance());
+        assertNull(abierta.getSound());
+        assertFalse(abierta.shouldVibrate());
+    }
+
+    @Test
+    @Config(qualifiers = "es")
+    public void losCanalesEnElIdiomaDelMovil() {
+        NotificationManager gestor = app().getSystemService(NotificationManager.class);
+        assertEquals("Avisos de Comeback Golf", gestor.getNotificationChannel("avisos").getName().toString());
+        assertEquals("Avisos con la app abierta", gestor.getNotificationChannel("avisos_app_abierta").getName().toString());
     }
 
     @Test

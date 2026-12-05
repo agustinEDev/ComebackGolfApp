@@ -198,11 +198,12 @@ python3 .github/scripts/sin_material_de_firma.py                 # no signing ke
 npm run format:check && npm run lint && npm test
 npx cap sync android
 (cd android && ./gradlew lintDebug lintRelease testDebugUnitTest \
-  jacocoTestCoverageVerification assembleDebug assembleRelease)
+  jacocoTestCoverageVerification assembleDebug assembleRelease -PsinFirebase=true)
 ```
 
 Push notifications on Android need Firebase's `android/app/google-services.json`, which
-never enters the repository (it is ignored): without it the app builds with no push. See
+never enters the repository (it is ignored): without it debug builds work with no push,
+and a release APK or bundle stops (the CI, which never has it, passes `-PsinFirebase=true`). See
 [docs/push-notifications.md](docs/push-notifications.md).
 
 The app always loads the published web app: to try a web change inside the app,

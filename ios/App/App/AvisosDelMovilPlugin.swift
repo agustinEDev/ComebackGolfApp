@@ -32,7 +32,7 @@ public class AvisosDelMovilPlugin: CAPPlugin, CAPBridgedPlugin {
     ]
 
     /// The calls waiting for APNs. Only touched on the main thread
-    private var esperando: [CAPPluginCall] = []
+    private var espera = EsperaDelToken<CAPPluginCall>()
 
     override public func load() {
         // The AppDelegate posts what APNs answers, as Capacitor's own plugins expect
@@ -120,14 +120,13 @@ public class AvisosDelMovilPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.reject("The permission could not be asked", "fallo")
                 return
             }
-            self.esperando.append(call)
-            if self.esperando.count == 1 {
+            if self.espera.espera(call) {
                 UIApplication.shared.registerForRemoteNotifications()
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + Avisos.esperaDelToken) { [weak self] in
-                guard let self, let posicion = self.esperando.firstIndex(where: { $0 === call }) else { return }
-                self.esperando.remove(at: posicion)
-                call.reject("The push token did not arrive in time", "tiempo")
+                if self?.espera.caduca(call) == true {
+                    call.reject("The push token did not arrive in time", "tiempo")
+                }
             }
         }
     }
@@ -150,9 +149,7 @@ public class AvisosDelMovilPlugin: CAPPlugin, CAPBridgedPlugin {
     private func contestaATodos(_ respuesta: @escaping (CAPPluginCall) -> Void) {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            let llamadas = self.esperando
-            self.esperando = []
-            llamadas.forEach(respuesta)
+            self.espera.contesta().forEach(respuesta)
         }
     }
 
@@ -186,15 +183,15 @@ final class CentroDeAvisos: NSObject, UNUserNotificationCenterDelegate {
 
     static let compartido = CentroDeAvisos()
 
-    /// The route of a tap that came before the plugin. Only touched on the main thread
-    private var pendiente: String?
+    /// A tap that came before the plugin. Only touched on the main thread
+    private var toques = ToquesPendientes()
 
-    /// The plugin's way to the page; a tap kept until now goes through it at once
+    /// The plugin's way to the page, set once when it loads; a tap kept until now goes
+    /// through it at once
     var alTocar: ((String) -> Void)? {
         didSet {
             DispatchQueue.main.async { [weak self] in
-                guard let self, let ruta = self.pendiente, let alTocar = self.alTocar else { return }
-                self.pendiente = nil
+                guard let self, let alTocar = self.alTocar, let ruta = self.toques.escucha() else { return }
                 alTocar(ruta)
             }
         }
@@ -217,12 +214,8 @@ final class CentroDeAvisos: NSObject, UNUserNotificationCenterDelegate {
             ? Avisos.ruta(response.notification.request.content.userInfo["route"])
             : nil
         DispatchQueue.main.async { [weak self] in
-            if let self, let ruta {
-                if let alTocar = self.alTocar {
-                    alTocar(ruta)
-                } else {
-                    self.pendiente = ruta
-                }
+            if let self, let ruta, let ahora = self.toques.toca(ruta) {
+                self.alTocar?(ahora)
             }
             completionHandler()
         }

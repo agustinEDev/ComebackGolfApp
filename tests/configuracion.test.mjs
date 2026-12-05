@@ -225,8 +225,19 @@ test('the build tooling keeps its fixed versions and Gradle 8.14.4', () => {
 test('the launcher shows «Comeback» and the system «Comeback Golf»', () => {
   // About ten characters fit under the icon on launchers such as the Pixel one
   const textos = lee('android/app/src/main/res/values/strings.xml');
-  assert.match(textos, /<string name="title_activity_main">Comeback<\/string>/);
-  assert.match(textos, /<string name="app_name">Comeback Golf<\/string>/);
+  assert.match(
+    textos,
+    /<string name="title_activity_main" translatable="false">Comeback<\/string>/,
+  );
+  assert.match(
+    textos,
+    /<string name="app_name" translatable="false">Comeback Golf<\/string>/,
+  );
+  // The same in every language: no other folder renames the app
+  assert.doesNotMatch(
+    lee('android/app/src/main/res/values-es/strings.xml'),
+    /app_name|title_activity_main/,
+  );
 });
 
 // The return from Google's sign-in (web ADR-014)
@@ -1484,13 +1495,20 @@ test('push: the route of a tap is read before the extras are dropped, and never 
   const tocado = lee(`${PAQUETE}/AvisoTocado.java`);
   assert.match(tocado, /RUTA = "route";/);
   assert.match(tocado, /FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY/);
-  assert.match(tocado, /\(\(String\) valor\)\.startsWith\("\/"\)/);
+  // One leading slash, no `//` (another host) and no backslash
+  assert.match(
+    tocado,
+    /ruta\.startsWith\("\/"\) && !ruta\.startsWith\("\/\/"\) && ruta\.indexOf\('\\\\'\) < 0/,
+  );
   // The same field on iOS: `route` at the root of the payload
   assert.match(
     AVISOS_SWIFT,
     /Avisos\.ruta\(response\.notification\.request\.content\.userInfo\["route"\]\)/,
   );
-  assert.match(REGLAS_AVISOS, /ruta\.hasPrefix\("\/"\)/);
+  assert.match(
+    REGLAS_AVISOS,
+    /ruta\.hasPrefix\("\/"\), !ruta\.hasPrefix\("\/\/"\), !ruta\.contains\("\\\\"\)/,
+  );
 });
 
 test('push: Firebase Messaging only, from a pinned BoM, on Android only', () => {
@@ -1527,6 +1545,25 @@ test('push: Firebase Messaging only, from a pinned BoM, on Android only', () => 
     );
   }
   assert.ok(!existsSync(`${raiz}${IOS}/GoogleService-Info.plist`));
+});
+
+test('push: a release for the stores never builds without Firebase, unless the CI says so', () => {
+  // The bundle and the release APK stop without google-services.json: a release with no
+  // push would reach the store silently. Only the CI, which never has the file, builds
+  // its unsigned release with -PsinFirebase=true
+  assert.match(
+    GRADLE_APP,
+    /gradle\.taskGraph\.whenReady \{ grafo ->\s*def deLaTienda = grafo\.allTasks\.any \{ it\.name ==~ \/\(assemble\|bundle\|package\)Release\(Bundle\)\?\/ \}\s*if \(deLaTienda && !file\('google-services\.json'\)\.exists\(\) && !project\.hasProperty\('sinFirebase'\)\) \{\s*throw new GradleException\(/,
+  );
+  const ci = lee('.github/workflows/ci.yml');
+  assert.equal((ci.match(/-PsinFirebase=true/g) ?? []).length, 1);
+  assert.match(
+    ci,
+    /\.\/gradlew assembleDebug assembleRelease -PsinFirebase=true --no-daemon/,
+  );
+  // The script that signs the bundle for Play never skips it
+  assert.doesNotMatch(lee('scripts/firmar-aab.sh'), /sinFirebase/);
+  assert.match(lee('scripts/firmar-aab.sh'), /bundleRelease/);
 });
 
 test("push: the build works without Firebase's configuration, which is never committed", () => {
@@ -1596,7 +1633,14 @@ test("push: Firebase's notifications use the app's channel, monogram and colour"
     lee(`${PAQUETE}/CanalDeAvisos.java`),
     new RegExp(`ID = "${id}";`),
   );
-  assert.match(textos, /name="canal_de_avisos">Avisos de Comeback Golf</);
+  // In the language of the phone: English by default, Spanish in values-es
+  assert.match(textos, /name="canal_de_avisos">Comeback Golf notifications</);
+  const espanol = lee('android/app/src/main/res/values-es/strings.xml');
+  assert.match(espanol, /name="canal_de_avisos">Avisos de Comeback Golf</);
+  assert.match(
+    espanol,
+    /name="canal_de_avisos_con_la_app_abierta">Avisos con la app abierta</,
+  );
   // A monochrome vector: one colour, as Android requires of a small icon
   const icono = lee('android/app/src/main/res/drawable/ic_aviso.xml');
   assert.match(icono, /<vector /);
@@ -1616,7 +1660,7 @@ test('push: a high importance channel, and the silent zero badge clears the tray
   const canal = lee(`${PAQUETE}/CanalDeAvisos.java`);
   assert.match(
     canal,
-    /new NotificationChannelCompat\.Builder\(ID, NotificationManagerCompat\.IMPORTANCE_HIGH\)/,
+    /new NotificationChannelCompat\.Builder\(ID, NotificationManagerCompat\.IMPORTANCE_HIGH\)\s*\.setName\(contexto\.getString\(R\.string\.canal_de_avisos\)\)\s*\.build\(\)/,
   );
   assert.doesNotMatch(canal, /IMPORTANCE_(DEFAULT|LOW|MIN|NONE)/);
   // Android has no icon number but the notifications waiting: "0" (a string in the
@@ -1626,14 +1670,44 @@ test('push: a high importance channel, and the silent zero badge clears the tray
   assert.match(servicio, /NUMERO_CERO = "0";/);
   assert.match(
     servicio,
-    /if \(aviso == null\) \{\s*if \(NUMERO_CERO\.equals\(mensaje\.getData\(\)\.get\(NUMERO\)\)\) \{\s*NotificationManagerCompat\.from\(this\)\.cancelAll\(\);\s*\}\s*return;\s*\}/,
+    /if \(aviso == null\) \{\s*if \(NUMERO_CERO\.equals\(mensaje\.getData\(\)\.get\(NUMERO\)\)\) \{\s*CanalDeAvisos\.vacia\(this\);\s*\}\s*return;\s*\}/,
   );
+  // One way to clear the tray, for the service and for ponNumero(0)
+  assert.match(
+    canal,
+    /static void vacia\(Context contexto\) \{\s*NotificationManagerCompat\.from\(contexto\)\.cancelAll\(\);\s*\}/,
+  );
+  assert.match(
+    AVISOS_JAVA,
+    /if \(numero == 0\) \{\s*CanalDeAvisos\.vacia\(getContext\(\)\);/,
+  );
+  for (const fichero of ['AvisosDelMovilPlugin', 'ServicioDeAvisos']) {
+    assert.doesNotMatch(
+      lee(`${PAQUETE}/${fichero}.java`),
+      /cancelAll|areNotificationsEnabled/,
+      fichero,
+    );
+  }
 });
 
 test('push: with the app open, the notification shows without sound', () => {
-  // Android: the app shows it itself, silent, on the same channel
+  // Android: the app shows it itself, as a banner, on a channel with no sound and no
+  // vibration. Not setSilent, which drops the banner
   const canal = lee(`${PAQUETE}/CanalDeAvisos.java`);
-  assert.match(canal, /\.setSilent\(true\)/);
+  assert.match(canal, /ID_APP_ABIERTA = "avisos_app_abierta";/);
+  assert.match(
+    canal,
+    /new NotificationChannelCompat\.Builder\(ID_APP_ABIERTA, NotificationManagerCompat\.IMPORTANCE_HIGH\)\s*\.setName\([^)]*\)\)\s*\.setSound\(null, null\)\s*\.setVibrationEnabled\(false\)/,
+  );
+  assert.match(
+    canal,
+    /new NotificationCompat\.Builder\(contexto, ID_APP_ABIERTA\)/,
+  );
+  assert.doesNotMatch(canal, /setSilent/);
+  assert.match(
+    lee(`${PAQUETE}/ServicioDeAvisos.java`),
+    /CanalDeAvisos\.muestraConLaAppAbierta\(/,
+  );
   assert.match(canal, /PendingIntent\.FLAG_IMMUTABLE/);
   // iOS: banner, number and list, never sound
   assert.match(

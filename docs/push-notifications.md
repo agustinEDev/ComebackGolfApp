@@ -12,17 +12,18 @@ side of each: the plugin `AvisosDelMovil`, iOS 1.1 (build 2) and Android 1.2 (co
 
 ## The contract (web ADR-018)
 
-| Member                | iOS                                                        | Android                                                                                                                           |
-| --------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `estado()`            | `{permiso}` from the notification settings; never asks     | the same; before Android 13 the system grants it, so never `sin_preguntar`                                                        |
-| `pide()`              | asks once; granted: APNs token in lowercase hex, `entorno` | asks once (Android 13+); granted: FCM token, no `entorno`                                                                         |
-| `ponNumero({numero})` | `setBadgeCount`, 0 to 99                                   | 0 removes every notification of the app (the launcher dot goes); 1 to 99 nothing; the silent message with badge `"0"` also clears |
-| `abreAjustes()`       | the app's notification settings                            | the app's notification settings (Android 7: the app's page)                                                                       |
-| event `avisoTocado`   | `{ruta}` from `route` at the payload root                  | `{ruta}` from `data.route` (the `route` extra of the Intent)                                                                      |
+| Member                | iOS                                                                                                | Android                                                                                                                           |
+| --------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `estado()`            | `{permiso}` from the notification settings; never asks                                             | the same; before Android 13 the system grants it, so never `sin_preguntar`                                                        |
+| `pide()`              | asks once; granted: APNs token in lowercase hex, `entorno`                                         | asks once (Android 13+); granted: FCM token, no `entorno`                                                                         |
+| `ponNumero({numero})` | `setBadgeCount`, 0 to 99; 0 only resets the number (the notifications stay in Notification Center) | 0 removes every notification of the app (the launcher dot goes); 1 to 99 nothing; the silent message with badge `"0"` also clears |
+| `abreAjustes()`       | the app's notification settings                                                                    | the app's notification settings (Android 7: the app's page)                                                                       |
+| event `avisoTocado`   | `{ruta}` from `route` at the payload root                                                          | `{ruta}` from `data.route` (the `route` extra of the Intent)                                                                      |
 
 `pide()` resolves `{permiso, token?, plataforma, entorno?}` and rejects with the code
 `fallo` (APNs or FCM failed) or `tiempo` (no token in 20 s). A route is only taken when it
-is a string that starts with `/`; the web app checks it again. A tap that opens the app
+is a string that starts with one `/` (not `//`) and has no `\`; the web app checks it
+again. A tap that opens the app
 is kept until the web app listens (`retainUntilConsumed`). Nothing is logged.
 
 ### Decisions
@@ -44,13 +45,18 @@ is kept until the web app listens (`retainUntilConsumed`). Nothing is logged.
   creation off (no token until `pide`). With the app in the background Firebase shows
   the notification itself on the channel «Avisos de Comeback Golf» (`avisos`, high
   importance: a heads-up banner with sound, as on iOS), with the white monogram on Deep
-  Forest. Android keeps the importance a channel was created with: changing it after a
-  release needs a new channel id. With the app open the app shows it on the same
-  channel, silent. Android has no icon number but the notifications waiting, so the
+  Forest. With the app open the app shows it on a second channel, «Avisos con la app
+  abierta» (`avisos_app_abierta`, high importance with no sound and no vibration): the
+  same banner, quiet, as iOS does (a notification marked silent would lose the banner).
+  Android keeps the importance and sound a channel was created with: changing either
+  after a release needs a new channel id. The channel names follow the phone's language
+  (English by default, Spanish in `values-es`). Android has no icon number but the notifications waiting, so the
   silent badge message with `data.badge` `"0"` removes the app's notifications from the
   tray (as `ponNumero(0)`); any other number does nothing.
-- **Android without `google-services.json`** (the CI, a fresh clone): the build works and
-  the plugin answers `denegado`, no token.
+- **Android without `google-services.json`** (the CI, a fresh clone): debug builds and the
+  tests work and the plugin answers `denegado`, no token. A release APK or bundle stops
+  (`assembleRelease`, `bundleRelease`), so one without push never reaches Play; only the
+  CI builds its unsigned release past that, with `-PsinFirebase=true`.
 - **Android taps and other apps.** The launcher activity is exported, so any app can
   open it with a `route` extra. That only opens a path of the site that the web app
   accepts (never a sign-in or single-use page). Replays from the recent apps and a
@@ -67,9 +73,8 @@ is kept until the web app listens (`retainUntilConsumed`). Nothing is logged.
    this repository.
 2. **Firebase:** a project with the Android app `com.comebackgolf.app`; download its
    `google-services.json` into `android/app/` (ignored by git) before building the bundle
-   for Play, and give the API a service account for FCM HTTP v1. Without the file the
-   bundle builds with no push: check the build log does not say
-   «google-services.json not found».
+   for Play (`scripts/firmar-aab.sh` stops without it), and give the API a service
+   account for FCM HTTP v1.
 3. **Release order** (web ADR-018): the API, then the web app, then these app versions.
 
 ## To try on a phone
@@ -79,4 +84,11 @@ is kept until the web app listens (`retainUntilConsumed`). Nothing is logged.
   closed app; the icon number and clearing it; Settings from Perfil; the `entorno` the
   API stores for a development build (`sandbox`) and a TestFlight one (`production`).
 - Android 13+ and 12: the same, plus the dot on the launcher going away with the number at
-  0, and the build of the bundle with `google-services.json`.
+  0 (and with the silent message `"0"`), the banner with the app open without sound, and
+  the build of the bundle with `google-services.json`.
+
+What the Mac tests and what only a phone shows: the rules of the iOS plugin, including
+the tap kept until the plugin listens (`ToquesPendientes`) and the calls waiting for APNs
+(`EsperaDelToken`: one registration, each call answered once, its own 20 s), run with
+`swift test`; the system calls around them (the prompt, APNs, the badge, Settings) only on
+an iPhone.

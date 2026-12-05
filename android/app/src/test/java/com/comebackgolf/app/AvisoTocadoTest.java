@@ -93,6 +93,10 @@ public class AvisoTocadoTest {
         assertNull(AvisoTocado.de(toque("competitions/7")));
         assertNull(AvisoTocado.de(toque("https://evil.example/")));
         assertNull(AvisoTocado.de(toque(7)));
+        // Another host for the router, or a backslash a browser reads as a slash
+        assertNull(AvisoTocado.de(toque("//evil.example/")));
+        assertNull(AvisoTocado.de(toque("/\\evil.example")));
+        assertNull(AvisoTocado.de(toque("/matches\\9")));
     }
 
     @Test

@@ -33,11 +33,13 @@ public enum Avisos {
 
     /**
      The screen a tapped notification opens: the `route` at the root of the payload, a
-     string that starts with `/`. Anything else is dropped; the web app checks it again
+     path of the site: one leading `/` (`//` is another host for a router) and no `\\`
+     (which browsers read as `/`). Anything else is dropped; the web app checks it again
      (`rutaDeUnAviso`)
      */
     public static func ruta(_ valor: Any?) -> String? {
-        guard let ruta = valor as? String, ruta.hasPrefix("/") else { return nil }
+        guard let ruta = valor as? String,
+              ruta.hasPrefix("/"), !ruta.hasPrefix("//"), !ruta.contains("\\") else { return nil }
         return ruta
     }
 
@@ -99,5 +101,63 @@ public enum EntornoDeAPNs: String {
             return .pruebas
         }
         return texto[rango].contains("<string>production</string>") ? .produccion : .pruebas
+    }
+}
+
+/**
+ The tap on a notification that may come before anyone listens: the one that opens a
+ closed app arrives before the plugin loads. Kept (the last one) until it listens, then
+ delivered once. Only used on the main thread
+ */
+public struct ToquesPendientes {
+    private var pendiente: String?
+    private var hayOyente = false
+
+    public init() {}
+
+    /// A tap: the route to deliver now, or nil if it is kept until someone listens
+    public mutating func toca(_ ruta: String) -> String? {
+        if hayOyente {
+            return ruta
+        }
+        pendiente = ruta
+        return nil
+    }
+
+    /// Someone listens from now on: the route kept for it, if any
+    public mutating func escucha() -> String? {
+        hayOyente = true
+        defer { pendiente = nil }
+        return pendiente
+    }
+}
+
+/**
+ The calls waiting for APNs to hand over the token: one registration for all of them,
+ each with its own wait (Avisos.esperaDelToken), each answered once. Only used on the
+ main thread
+ */
+public struct EsperaDelToken<Llamada: AnyObject> {
+    private var esperando: [Llamada] = []
+
+    public init() {}
+
+    /// A call starts waiting: true if it is the first, and APNs must be asked
+    public mutating func espera(_ llamada: Llamada) -> Bool {
+        esperando.append(llamada)
+        return esperando.count == 1
+    }
+
+    /// The wait of a call ran out: true if it was still waiting (it is rejected now)
+    public mutating func caduca(_ llamada: Llamada) -> Bool {
+        guard let posicion = esperando.firstIndex(where: { $0 === llamada }) else { return false }
+        esperando.remove(at: posicion)
+        return true
+    }
+
+    /// APNs answered (a token or a failure): every call waiting, in order, and no more
+    public mutating func contesta() -> [Llamada] {
+        defer { esperando = [] }
+        return esperando
     }
 }

@@ -26,8 +26,12 @@ ADR-063 and ADR-064 and the web app with ADR-018 in production first.
   token until asked), a service that is not exported, `POST_NOTIFICATIONS`, the channel
   «Avisos de Comeback Golf» (high importance: a heads-up banner with sound, as on iOS), a
   monochrome monogram on Deep Forest, and the silent badge message with `"0"` removing the
-  app's notifications from the tray (nothing pending, also when seen elsewhere). Without
-  `google-services.json` (never committed) the app builds and has no push
+  app's notifications from the tray (nothing pending, also when seen elsewhere). With the
+  app open a notification shows its banner on a second channel, «Avisos con la app
+  abierta», with no sound and no vibration; the channel names follow the phone's language.
+  A tapped notification's route must start with one `/` and have no `\`. Without
+  `google-services.json` (never committed) debug builds work with no push, and a release
+  APK or bundle stops (only the CI builds its release past it, with `-PsinFirebase=true`)
   (`docs/push-notifications.md`).
 
 ## [1.1.0] - 2026-12-03

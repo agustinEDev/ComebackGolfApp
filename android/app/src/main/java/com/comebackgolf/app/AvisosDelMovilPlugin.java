@@ -9,7 +9,6 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
-import androidx.core.app.NotificationManagerCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -64,7 +63,7 @@ public class AvisosDelMovilPlugin extends Plugin {
 
     @Override
     public void load() {
-        // Before any notification: Firebase shows the background ones on this channel
+        // Before any notification: Firebase shows the background ones on its channel
         CanalDeAvisos.crea(getContext());
     }
 
@@ -96,7 +95,7 @@ public class AvisosDelMovilPlugin extends Plugin {
             return;
         }
         if (numero == 0) {
-            NotificationManagerCompat.from(getContext()).cancelAll();
+            CanalDeAvisos.vacia(getContext());
         }
         call.resolve();
     }
@@ -135,7 +134,7 @@ public class AvisosDelMovilPlugin extends Plugin {
         return permisoDe(
             Build.VERSION.SDK_INT,
             getPermissionState(AVISOS),
-            NotificationManagerCompat.from(contexto).areNotificationsEnabled()
+            CanalDeAvisos.puedeAvisar(contexto)
         );
     }
 

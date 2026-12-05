@@ -35,8 +35,15 @@ final class AvisoTocado {
         return esRuta(ruta) ? (String) ruta : null;
     }
 
-    /** A string that starts with `/`: nothing more is checked here. */
+    /**
+     * A path of the site: a string that starts with one `/` (`//` is another host for a
+     * router) and has no `\` (which browsers read as `/`). The web app checks the rest.
+     */
     static boolean esRuta(Object valor) {
-        return valor instanceof String && ((String) valor).startsWith("/");
+        if (!(valor instanceof String)) {
+            return false;
+        }
+        String ruta = (String) valor;
+        return ruta.startsWith("/") && !ruta.startsWith("//") && ruta.indexOf('\\') < 0;
     }
 }
