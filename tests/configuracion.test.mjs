@@ -1511,7 +1511,7 @@ test('push: the route of a tap is read before the extras are dropped, and never 
   // An extra of another app that cannot be unparcelled is not a tap, never a crash
   assert.match(
     tocado,
-    /try \{\s*ruta = intent\.getStringExtra\(RUTA\);\s*\} catch \(RuntimeException \w+\) \{(?:\s*\/\/[^\n]*)*\s*return null;\s*\}/,
+    /try \{\s*ruta = intent\.getStringExtra\(RUTA\);\s*\} catch \(RuntimeException \w+\) \{\s*(?:\/\/[^\n]*\n\s*)*return null;\s*\}/,
   );
   assert.doesNotMatch(tocado, /getExtras\(\)|SuppressWarnings/);
   // The activity hands it over only if the plugin is there
