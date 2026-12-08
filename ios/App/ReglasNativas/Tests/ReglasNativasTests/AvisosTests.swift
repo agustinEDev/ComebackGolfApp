@@ -53,6 +53,14 @@ final class AvisosTests: XCTestCase {
         XCTAssertNil(Avisos.ruta("//evil.example/"))
         XCTAssertNil(Avisos.ruta("/\\evil.example"))
         XCTAssertNil(Avisos.ruta("/matches\\9"))
+        // Control characters, and anything longer than a path of the site can be
+        XCTAssertNil(Avisos.ruta("/\t/x"))
+        XCTAssertNil(Avisos.ruta("/\n/x"))
+        XCTAssertNil(Avisos.ruta("/x\u{7F}"))
+        XCTAssertNil(Avisos.ruta("/x\u{0}"))
+        XCTAssertNil(Avisos.ruta("/" + String(repeating: "a", count: 512)))
+        let larga = "/" + String(repeating: "a", count: 511)
+        XCTAssertEqual(Avisos.ruta(larga), larga)
     }
 
     func testTheIconNumberGoesFrom0To99() {

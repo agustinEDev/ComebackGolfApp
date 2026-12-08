@@ -33,15 +33,19 @@ public enum Avisos {
 
     /**
      The screen a tapped notification opens: the `route` at the root of the payload, a
-     path of the site: one leading `/` (`//` is another host for a router) and no `\\`
-     (which browsers read as `/`). Anything else is dropped; the web app checks it again
-     (`rutaDeUnAviso`)
+     path of the site: one leading `/` (`//` is another host for a router), no `\`
+     (which browsers read as `/`), no control characters and at most 512 characters, as
+     on Android. Anything else is dropped; the web app checks it again (`rutaDeUnAviso`)
      */
     public static func ruta(_ valor: Any?) -> String? {
-        guard let ruta = valor as? String,
-              ruta.hasPrefix("/"), !ruta.hasPrefix("//"), !ruta.contains("\\") else { return nil }
+        guard let ruta = valor as? String, ruta.utf16.count <= largoMaximoDeLaRuta,
+              ruta.hasPrefix("/"), !ruta.hasPrefix("//"), !ruta.contains("\\"),
+              !ruta.unicodeScalars.contains(where: { $0.value < 0x20 || $0.value == 0x7F }) else { return nil }
         return ruta
     }
+
+    /// The longest route taken (in UTF-16 units, as on Android): longer than any path
+    public static let largoMaximoDeLaRuta = 512
 
     /// The icon number the web app asks for, from 0 (none) to 99; nil for anything else
     public static func numero(_ valor: Int?) -> Int? {

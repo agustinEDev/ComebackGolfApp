@@ -82,6 +82,16 @@ final class CanalDeAvisos {
         NotificationManagerCompat.from(contexto).cancelAll();
     }
 
+    /** What the lock screen shows of a notification: the app and a generic text. */
+    private static android.app.Notification versionPublica(Context contexto) {
+        return new NotificationCompat.Builder(contexto, ID_APP_ABIERTA)
+            .setSmallIcon(R.drawable.ic_aviso)
+            .setColor(contexto.getColor(R.color.color_de_los_avisos))
+            .setContentTitle(contexto.getString(R.string.app_name))
+            .setContentText(contexto.getString(R.string.aviso_en_la_pantalla_bloqueada))
+            .build();
+    }
+
     /**
      * A notification that arrived with the app open: a banner without sound or vibration.
      * On Android 7 (no channels) a notification only peeks with sound or vibration, so
@@ -89,10 +99,10 @@ final class CanalDeAvisos {
      * Tapping it opens its route, as a tap on one shown by the system does.
      */
     static void muestraConLaAppAbierta(Context contexto, String cuerpo, Integer numero, String ruta) {
+        // The channel exists: the plugin and this service create it when they start
         if (cuerpo == null || !puedeAvisar(contexto, ID_APP_ABIERTA)) {
             return;
         }
-        crea(contexto);
         int id = (int) (System.nanoTime() & 0x7fffffff);
         Intent abre = new Intent(contexto, MainActivity.class);
         if (AvisoTocado.esRuta(ruta)) {
@@ -113,6 +123,9 @@ final class CanalDeAvisos {
             .setStyle(new NotificationCompat.BigTextStyle().bigText(cuerpo))
             .setContentIntent(alTocar)
             .setAutoCancel(true)
+            // On the lock screen, only that there is a notification: the body stays hidden
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(versionPublica(contexto))
             // Before Android 8 there are no channels: the notification itself stays quiet
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setSound(null)

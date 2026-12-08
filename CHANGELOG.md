@@ -34,7 +34,12 @@ ADR-063 and ADR-064 and the web app with ADR-018 in production first.
   A tapped notification's route must start with one `/` and have no `\`. Without
   `google-services.json` (never committed) debug builds work with no push, and a release
   APK or bundle stops (only the CI builds its release past it, with `-PsinFirebase=true`)
-  (`docs/push-notifications.md`).
+  (`docs/push-notifications.md`). A tap's route is read without
+  unparcelling other extras (a foreign one cannot crash the app) and is at most 512
+  characters with no control characters; on the lock screen a notification the app shows
+  reads only «Tienes un aviso nuevo». Before the store review, the data safety form, the
+  App Store privacy label and the web privacy policy must name the push token and who
+  delivers it (Google, Apple).
 
 ## [1.1.0] - 2026-12-03
 

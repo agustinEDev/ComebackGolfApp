@@ -7,6 +7,7 @@ import android.webkit.CookieManager;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.PluginHandle;
 import java.util.Objects;
 
 public class MainActivity extends BridgeActivity {
@@ -115,7 +116,11 @@ public class MainActivity extends BridgeActivity {
         if (ruta == null) {
             return;
         }
-        ((AvisosDelMovilPlugin) bridge.getPlugin("AvisosDelMovil").getInstance()).tocado(ruta);
+        PluginHandle avisos = bridge.getPlugin("AvisosDelMovil");
+        if (avisos == null) {
+            return;
+        }
+        ((AvisosDelMovilPlugin) avisos.getInstance()).tocado(ruta);
     }
 
     /**

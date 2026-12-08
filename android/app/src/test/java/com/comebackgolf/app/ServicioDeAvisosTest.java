@@ -192,13 +192,30 @@ public class ServicioDeAvisosTest {
 
     @Test
     public void unCanalQueAunNoExisteCuentaComoEncendido() {
-        // Deleted (or never created): it is created high on the way, and the banner shows
+        // Not created yet: it will be, high, when the plugin or this service starts
         app().getSystemService(NotificationManager.class).deleteNotificationChannel(CanalDeAvisos.ID_APP_ABIERTA);
 
-        servicio.onMessageReceived(mensaje("Hola", "1", "/", null));
+        assertTrue(CanalDeAvisos.puedeAvisar(app(), CanalDeAvisos.ID_APP_ABIERTA));
+    }
 
-        assertEquals(1, enLaBandeja().size());
-        assertNotNull(app().getSystemService(NotificationManager.class).getNotificationChannel(CanalDeAvisos.ID_APP_ABIERTA));
+    @Test
+    public void enLaPantallaBloqueadaSoloSeVeQueHayUnAviso() {
+        servicio.onMessageReceived(mensaje("Te toca anotar el hoyo 3", "1", "/", null));
+
+        Notification aviso = enLaBandeja().get(0);
+        assertEquals(Notification.VISIBILITY_PRIVATE, aviso.visibility);
+        assertNotNull(aviso.publicVersion);
+        assertEquals("You have a new notification", aviso.publicVersion.extras.getString(Notification.EXTRA_TEXT));
+        assertEquals("Comeback Golf", aviso.publicVersion.extras.getString(Notification.EXTRA_TITLE));
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "es")
+    public void enLaPantallaBloqueadaEnCastellano() {
+        servicio.onMessageReceived(mensaje("Te toca anotar el hoyo 3", "1", "/", null));
+
+        Notification aviso = enLaBandeja().get(0);
+        assertEquals("Tienes un aviso nuevo", aviso.publicVersion.extras.getString(Notification.EXTRA_TEXT));
     }
 
     @Test

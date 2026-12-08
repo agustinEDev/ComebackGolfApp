@@ -12,6 +12,8 @@
          English in values-en -->
     <string name="canal_de_avisos">Avisos de Comeback Golf</string>
     <string name="canal_de_avisos_con_la_app_abierta">Avisos con la app abierta</string>
+    <!-- What the lock screen shows of a notification the app shows itself -->
+    <string name="aviso_en_la_pantalla_bloqueada">Tienes un aviso nuevo</string>
     <!-- Its id, for Firebase's default channel in the manifest: never changes -->
     <string name="id_del_canal_de_avisos" translatable="false">avisos</string>
 </resources>

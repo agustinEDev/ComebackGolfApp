@@ -1,7 +1,6 @@
 package com.comebackgolf.app;
 
 import android.content.Intent;
-import android.os.Bundle;
 
 /**
  * The screen a tapped notification opens (web ADR-018): `data.route` of the API's
@@ -21,29 +20,40 @@ final class AvisoTocado {
 
     private AvisoTocado() {}
 
+    /** The longest route taken: longer than any path of the site. */
+    static final int LARGO_MAXIMO = 512;
+
     /** The route of the tapped notification, or null if this Intent is not a tap. */
-    @SuppressWarnings("deprecation") // Bundle.get: the value may be of any type
     static String de(Intent intent) {
         if (intent == null || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) {
             return null;
         }
-        Bundle extras = intent.getExtras();
-        if (extras == null) {
+        String ruta;
+        try {
+            ruta = intent.getStringExtra(RUTA);
+        } catch (RuntimeException extrasAjenos) {
+            // Any app can send a Parcelable or Serializable of its own, which this app
+            // cannot unparcel (BadParcelableException): not a tap, and never a crash
             return null;
         }
-        Object ruta = extras.get(RUTA);
-        return esRuta(ruta) ? (String) ruta : null;
+        return esRuta(ruta) ? ruta : null;
     }
 
     /**
-     * A path of the site: a string that starts with one `/` (`//` is another host for a
-     * router) and has no `\` (which browsers read as `/`). The web app checks the rest.
+     * A path of the site, the one check of a route on Android: one leading `/` (`//` is
+     * another host for a router), no `\` (which browsers read as `/`), no control
+     * characters, and at most 512 characters. The web app checks the rest.
      */
-    static boolean esRuta(Object valor) {
-        if (!(valor instanceof String)) {
+    static boolean esRuta(String ruta) {
+        if (ruta == null || ruta.length() > LARGO_MAXIMO || !ruta.startsWith("/") || ruta.startsWith("//")) {
             return false;
         }
-        String ruta = (String) valor;
-        return ruta.startsWith("/") && !ruta.startsWith("//") && ruta.indexOf('\\') < 0;
+        for (int i = 0; i < ruta.length(); i++) {
+            char letra = ruta.charAt(i);
+            if (letra == '\\' || letra < 0x20 || letra == 0x7f) {
+                return false;
+            }
+        }
+        return true;
     }
 }

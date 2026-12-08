@@ -1495,10 +1495,29 @@ test('push: the route of a tap is read before the extras are dropped, and never 
   const tocado = lee(`${PAQUETE}/AvisoTocado.java`);
   assert.match(tocado, /RUTA = "route";/);
   assert.match(tocado, /FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY/);
-  // One leading slash, no `//` (another host) and no backslash
+  // One leading slash, no `//` (another host), no backslash, no control characters,
+  // at most 512 characters; the same rule on iOS
   assert.match(
     tocado,
-    /ruta\.startsWith\("\/"\) && !ruta\.startsWith\("\/\/"\) && ruta\.indexOf\('\\\\'\) < 0/,
+    /ruta\.length\(\) > LARGO_MAXIMO \|\| !ruta\.startsWith\("\/"\) \|\| ruta\.startsWith\("\/\/"\)/,
+  );
+  assert.match(tocado, /letra == '\\\\' \|\| letra < 0x20 \|\| letra == 0x7f/);
+  assert.match(tocado, /LARGO_MAXIMO = 512;/);
+  assert.match(REGLAS_AVISOS, /largoMaximoDeLaRuta = 512/);
+  assert.match(
+    REGLAS_AVISOS,
+    /ruta\.unicodeScalars\.contains\(where: \{ \$0\.value < 0x20 \|\| \$0\.value == 0x7F \}\)/,
+  );
+  // An extra of another app that cannot be unparcelled is not a tap, never a crash
+  assert.match(
+    tocado,
+    /try \{\s*ruta = intent\.getStringExtra\(RUTA\);\s*\} catch \(RuntimeException \w+\) \{(?:\s*\/\/[^\n]*)*\s*return null;\s*\}/,
+  );
+  assert.doesNotMatch(tocado, /getExtras\(\)|SuppressWarnings/);
+  // The activity hands it over only if the plugin is there
+  assert.match(
+    actividad,
+    /PluginHandle avisos = bridge\.getPlugin\("AvisosDelMovil"\);\s*if \(avisos == null\) \{\s*return;\s*\}/,
   );
   // The same field on iOS: `route` at the root of the payload
   assert.match(
@@ -1784,6 +1803,31 @@ test('push: the app-open notification is quiet, and the app is allowed per chann
   // Android 7 has no channels: no sound and no vibration, so no peek (documented)
   assert.doesNotMatch(canal, /setVibrate\(new|DEFAULT_VIBRATE|DEFAULT_SOUND/);
   assert.match(lee('docs/push-notifications.md'), /Android 7/);
+});
+
+test('push: the settings open on the UI thread, and the lock screen hides the body', () => {
+  assert.match(
+    AVISOS_JAVA,
+    /public void abreAjustes\(PluginCall call\) \{[\s\S]*?actividad\.runOnUiThread\(\(\) -> \{\s*try \{\s*actividad\.startActivity\(ajustes\(paquete\)\);/,
+  );
+  const canal = lee(`${PAQUETE}/CanalDeAvisos.java`);
+  assert.match(
+    canal,
+    /\.setVisibility\(NotificationCompat\.VISIBILITY_PRIVATE\)\s*\.setPublicVersion\(versionPublica\(contexto\)\)/,
+  );
+  assert.match(
+    lee('android/app/src/main/res/values/strings.xml'),
+    /name="aviso_en_la_pantalla_bloqueada">Tienes un aviso nuevo</,
+  );
+  assert.match(
+    lee('android/app/src/main/res/values-en/strings.xml'),
+    /name="aviso_en_la_pantalla_bloqueada">You have a new notification</,
+  );
+  // The channels are created when the plugin and the service start, not per notification
+  const muestra = canal.slice(
+    canal.indexOf('static void muestraConLaAppAbierta'),
+  );
+  assert.doesNotMatch(muestra, /crea\(contexto\)/);
 });
 
 test('push: the exported activity says what it takes, the tapped route included', () => {

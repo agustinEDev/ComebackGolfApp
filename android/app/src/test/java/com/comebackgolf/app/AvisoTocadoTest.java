@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.os.BadParcelableException;
 import android.os.Bundle;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PluginCall;
@@ -97,6 +98,24 @@ public class AvisoTocadoTest {
         assertNull(AvisoTocado.de(toque("//evil.example/")));
         assertNull(AvisoTocado.de(toque("/\\evil.example")));
         assertNull(AvisoTocado.de(toque("/matches\\9")));
+        // Control characters, and anything longer than a path of the site can be
+        assertNull(AvisoTocado.de(toque("/\t/x")));
+        assertNull(AvisoTocado.de(toque("/\n/x")));
+        assertNull(AvisoTocado.de(toque("/x\u007f")));
+        assertNull(AvisoTocado.de(toque("/x\u0000")));
+        assertNull(AvisoTocado.de(toque("/" + "a".repeat(512))));
+        assertEquals("/" + "a".repeat(511), AvisoTocado.de(toque("/" + "a".repeat(511))));
+    }
+
+    @Test
+    public void unExtraQueNoSeLeeNoRompeLaApp() {
+        // Another app can send a Parcelable or Serializable of its own: reading the extras
+        // then throws (BadParcelableException), and the app must not crash
+        Intent intent = mock(Intent.class);
+        when(intent.getStringExtra("route")).thenThrow(new BadParcelableException("ajeno"));
+        when(intent.getExtras()).thenThrow(new BadParcelableException("ajeno"));
+
+        assertNull(AvisoTocado.de(intent));
     }
 
     @Test

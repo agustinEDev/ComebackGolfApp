@@ -1,6 +1,7 @@
 # Push notifications and the icon number
 
-**Date**: 5 December 2026 · **Status**: Proposed (built, not yet tried on a device)
+**Date**: 5 December 2026 · **Status**: Proposed (built, not yet tried on a device; it stays Proposed until the
+phone checks below pass)
 **Related**: web `ADR-018`, API `ADR-063` and `docs/PUSH_NOTIFICATIONS.md`
 
 ## Context
@@ -66,6 +67,21 @@ is kept until the web app listens (`retainUntilConsumed`). Nothing is logged.
   open it with a `route` extra. That only opens a path of the site that the web app
   accepts (never a sign-in or single-use page). Replays from the recent apps and a
   recreated activity are ignored.
+- **What a notification shows on a locked phone.** The bodies the API writes never
+  carry codes, links or email addresses (API `PUSH_NOTIFICATIONS.md`): only what happened.
+  Android: a notification the app shows itself (app open) is private, and the lock screen
+  shows only «Tienes un aviso nuevo» («You have a new notification» in English); one shown
+  by Firebase (app in the background) follows the phone's own setting (FCM's default
+  visibility is private, so «hide sensitive content» hides its body). iOS: with previews
+  hidden, iOS shows only «Notification»; a placeholder of our own
+  (`hiddenPreviewsBodyPlaceholder`) needs a category the app registers and the API sends
+  (`aps.category`): a follow-up for the API, not done.
+- **Reading a tap safely (Android).** The route is read with `getStringExtra` inside a
+  `try`: another app can send an extra of a class this app cannot unparcel, which would
+  crash it. A route is at most 512 characters, with no control characters, on both
+  platforms.
+- **`onNewToken`.** Kept, empty, with a comment saying why: the web app asks for the token
+  on every open, so nothing is stored or sent from there.
 - **Merged manifest.** Firebase adds `FirebaseInstanceIdReceiver`, exported but guarded by
   `com.google.android.c2dm.permission.SEND` (only Google Play services hold it), and the
   permissions `WAKE_LOCK`, `ACCESS_NETWORK_STATE` and `c2dm.permission.RECEIVE`.
@@ -81,6 +97,11 @@ is kept until the web app listens (`retainUntilConsumed`). Nothing is logged.
    for Play (`scripts/firmar-aab.sh` stops without it), and give the API a service
    account for FCM HTTP v1.
 3. **Release order** (web ADR-018): the API, then the web app, then these app versions.
+4. **Privacy declarations**, before the store review: Play Console's data safety (device
+   or other identifiers: the FCM token and the Firebase installation ID, shared with
+   Google to deliver notifications), App Store Connect's privacy label (device ID: the
+   push token), and the web privacy policy naming Google (Firebase Cloud Messaging) and
+   Apple (Apple Push Notification service) as the ones who deliver them.
 
 ## To try on a phone
 

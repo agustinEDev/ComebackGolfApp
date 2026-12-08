@@ -1,6 +1,7 @@
 package com.comebackgolf.app;
 
 import android.Manifest;
+import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
@@ -102,21 +103,28 @@ public class AvisosDelMovilPlugin extends Plugin {
 
     @PluginMethod
     public void abreAjustes(PluginCall call) {
+        Activity actividad = getActivity();
         String paquete = getContext().getPackageName();
-        try {
-            getActivity().startActivity(ajustes(paquete));
-        } catch (ActivityNotFoundException sinAjustesDeAvisos) {
+        // Plugin methods run on a thread of the bridge: activities start on the UI one
+        actividad.runOnUiThread(() -> {
             try {
-                getActivity().startActivity(ajustesDeLaApp(paquete));
-            } catch (ActivityNotFoundException sinAjustes) {
-                call.reject("The settings could not be opened");
-                return;
+                actividad.startActivity(ajustes(paquete));
+            } catch (ActivityNotFoundException sinAjustesDeAvisos) {
+                try {
+                    actividad.startActivity(ajustesDeLaApp(paquete));
+                } catch (ActivityNotFoundException sinAjustes) {
+                    call.reject("The settings could not be opened");
+                    return;
+                }
             }
-        }
-        call.resolve();
+            call.resolve();
+        });
     }
 
-    /** A tapped notification: to the page now, or kept until it listens. */
+    /**
+     * A tapped notification: to the page now, or kept until it listens. AvisoTocado
+     * already checked the route; checked again here only as a safety net.
+     */
     void tocado(String ruta) {
         if (!AvisoTocado.esRuta(ruta)) {
             return;
