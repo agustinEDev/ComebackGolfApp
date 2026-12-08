@@ -1,9 +1,19 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Comeback Golf</string>
+    <!-- The brand: the same in every language (values-en only has the channels) -->
+    <string name="app_name" translatable="false">Comeback Golf</string>
     <!-- Name under the launcher icon: "Comeback Golf", and even "ComebackGolf", are cut
          by launchers such as the Pixel one, which fit about ten characters -->
-    <string name="title_activity_main">Comeback</string>
-    <string name="package_name">com.comebackgolf.app</string>
-    <string name="custom_url_scheme">com.comebackgolf.app</string>
+    <string name="title_activity_main" translatable="false">Comeback</string>
+    <string name="package_name" translatable="false">com.comebackgolf.app</string>
+    <string name="custom_url_scheme" translatable="false">com.comebackgolf.app</string>
+    <!-- The notification channels, as the phone's settings show them (CanalDeAvisos).
+         Spanish by default, Spain first: Catalan, Galician or Basque fall back to it;
+         English in values-en -->
+    <string name="canal_de_avisos">Avisos de Comeback Golf</string>
+    <string name="canal_de_avisos_con_la_app_abierta">Avisos con la app abierta</string>
+    <!-- What the lock screen shows of a notification the app shows itself -->
+    <string name="aviso_en_la_pantalla_bloqueada">Tienes un aviso nuevo</string>
+    <!-- Its id, for Firebase's default channel in the manifest: never changes -->
+    <string name="id_del_canal_de_avisos" translatable="false">avisos</string>
 </resources>

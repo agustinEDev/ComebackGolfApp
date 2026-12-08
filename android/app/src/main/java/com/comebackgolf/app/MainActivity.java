@@ -7,6 +7,7 @@ import android.webkit.CookieManager;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.PluginHandle;
 import java.util.Objects;
 
 public class MainActivity extends BridgeActivity {
@@ -23,6 +24,12 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(GoogleEnPestanaPlugin.class);
         registerPlugin(AppleEnPestanaPlugin.class);
         registerPlugin(BarrasDelSistemaPlugin.class);
+        // Push notifications and the icon number (web ADR-018)
+        registerPlugin(AvisosDelMovilPlugin.class);
+        // A tapped notification that opened the app carries its route as an extra:
+        // read before the extras are dropped. Not when the activity is recreated, whose
+        // Intent is the one already handled
+        String tocado = savedInstanceState == null ? AvisoTocado.de(getIntent()) : null;
         // Capacitor takes settings of its own from the extras of the Intent that
         // starts the activity, and a web page can now send one (the App Link is
         // BROWSABLE). The app uses none
@@ -45,6 +52,8 @@ public class MainActivity extends BridgeActivity {
         // the system theme, like the strips around it. capacitor.config.json can only give
         // one colour, the light one, and in dark mode it flashed between two dark strips
         webView.setBackgroundColor(getColor(R.color.fondo_de_la_ventana));
+        // Kept by the plugin until the web app listens
+        avisaDelToque(tocado);
 
         // Back goes back in the web app, as in a browser; on its first screen, and on
         // the error page, it leaves the app, as Android expects. Going back from the
@@ -67,7 +76,8 @@ public class MainActivity extends BridgeActivity {
     /**
      * What the app takes from an Intent: the return from Google's or Apple's sign-in,
      * which arrives through an App Link of the manifest (see VueltaDeGoogle and
-     * VueltaDeApple). The bridge also calls this while the activity is created, with
+     * VueltaDeApple), and the route of a tapped notification (see AvisoTocado). The
+     * bridge also calls this while the activity is created, with
      * the Intent that started it: that is how the return gets in when the app was not
      * running.
      *
@@ -85,6 +95,11 @@ public class MainActivity extends BridgeActivity {
         if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) {
             return;
         }
+        String tocado = AvisoTocado.de(intent);
+        if (tocado != null) {
+            avisaDelToque(tocado);
+            return;
+        }
         String vuelta = VueltaDeGoogle.de(intent, bridge.getServerUrl());
         if (vuelta != null && SalidaAGoogle.gasta(this, Uri.parse(vuelta).getQueryParameter("state"))) {
             bridge.getWebView().loadUrl(vuelta);
@@ -94,6 +109,18 @@ public class MainActivity extends BridgeActivity {
         if (deApple != null && SalidaAApple.dejaPasar(this, Uri.parse(deApple).getQueryParameter("state"))) {
             bridge.getWebView().loadUrl(deApple);
         }
+    }
+
+    /** The route of a tapped notification, to the plugin that tells the web app. */
+    private void avisaDelToque(String ruta) {
+        if (ruta == null) {
+            return;
+        }
+        PluginHandle avisos = bridge.getPlugin("AvisosDelMovil");
+        if (avisos == null) {
+            return;
+        }
+        ((AvisosDelMovilPlugin) avisos.getInstance()).tocado(ruta);
     }
 
     /**

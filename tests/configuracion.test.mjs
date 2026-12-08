@@ -86,7 +86,7 @@ test('no backup and no device transfer of the app data', () => {
   }
 });
 
-test('only the expected permissions, foreground location included', () => {
+test('only the expected permissions, foreground location and notifications included', () => {
   const permisos = [
     ...manifiesto.matchAll(/<uses-permission android:name="([^"]+)"/g),
   ].map((m) => m[1]);
@@ -94,6 +94,7 @@ test('only the expected permissions, foreground location included', () => {
     'android.permission.ACCESS_COARSE_LOCATION',
     'android.permission.ACCESS_FINE_LOCATION',
     'android.permission.INTERNET',
+    'android.permission.POST_NOTIFICATIONS',
   ]);
 });
 
@@ -224,8 +225,19 @@ test('the build tooling keeps its fixed versions and Gradle 8.14.4', () => {
 test('the launcher shows «Comeback» and the system «Comeback Golf»', () => {
   // About ten characters fit under the icon on launchers such as the Pixel one
   const textos = lee('android/app/src/main/res/values/strings.xml');
-  assert.match(textos, /<string name="title_activity_main">Comeback<\/string>/);
-  assert.match(textos, /<string name="app_name">Comeback Golf<\/string>/);
+  assert.match(
+    textos,
+    /<string name="title_activity_main" translatable="false">Comeback<\/string>/,
+  );
+  assert.match(
+    textos,
+    /<string name="app_name" translatable="false">Comeback Golf<\/string>/,
+  );
+  // The same in every language: no other folder renames the app
+  assert.doesNotMatch(
+    lee('android/app/src/main/res/values-en/strings.xml'),
+    /app_name|title_activity_main/,
+  );
 });
 
 // The return from Google's sign-in (web ADR-014)
@@ -528,7 +540,7 @@ test('the window background is the brand one of each system theme', () => {
   }
 });
 
-test('the system bars plugin is the only one of ours with methods, and takes one', () => {
+test('the system bars and the notifications plugins are the only ones of ours with methods', () => {
   const plugin = lee(`${PAQUETE}/BarrasDelSistemaPlugin.java`);
   assert.match(plugin, /@CapacitorPlugin\(name = "BarrasDelSistema"\)/);
   assert.deepEqual(metodos(plugin), ['ponTema']);
@@ -543,7 +555,10 @@ test('the system bars plugin is the only one of ours with methods, and takes one
     .filter((f) => f.endsWith('.java'))
     .filter((f) => metodos(lee(`${PAQUETE}/${f}`)).length > 0)
     .filter((f) => !f.startsWith('Blocked'));
-  assert.deepEqual(conMetodos, ['BarrasDelSistemaPlugin.java']);
+  assert.deepEqual(conMetodos, [
+    'AvisosDelMovilPlugin.java',
+    'BarrasDelSistemaPlugin.java',
+  ]);
 });
 
 // The release bundle is signed with the upload key, and nothing of it lives in
@@ -676,7 +691,7 @@ const pluginSwift = (codigo) => ({
 
 /** The name of a Java plugin. */
 const nombreJava = (codigo) =>
-  codigo.match(/@CapacitorPlugin\(name = "([^"]+)"\)/)?.[1];
+  codigo.match(/@CapacitorPlugin\(\s*name = "([^"]+)"/)?.[1];
 
 test('iOS: the bundle and the signing team are the app ones, signed automatically', () => {
   assert.deepEqual(ajustes('PRODUCT_BUNDLE_IDENTIFIER'), [
@@ -782,7 +797,7 @@ test('iOS: the app claims no address of the site, and only shares its sign-in cr
   assert.doesNotMatch(plist, /CFBundleURLTypes|CFBundleURLSchemes/);
 });
 
-test('iOS: the app may sign in with Apple, and has no other capability', () => {
+test('iOS: the app may sign in with Apple and receive push notifications, and nothing else', () => {
   const derechos = lee(`${IOS}/App.entitlements`);
   assert.deepEqual(listaDe(derechos, 'com.apple.developer.applesignin'), [
     'Default',
@@ -790,6 +805,7 @@ test('iOS: the app may sign in with Apple, and has no other capability', () => {
   assert.deepEqual(
     [...derechos.matchAll(/<key>([^<]+)<\/key>/g)].map((m) => m[1]).sort(),
     [
+      'aps-environment',
       'com.apple.developer.applesignin',
       'com.apple.developer.associated-domains',
     ],
@@ -973,11 +989,11 @@ test("iOS: a new window to Apple's sign-in is refused, not sent to Safari, and t
 
 test('iOS: Capacitor logs nothing, so no plugin result reaches the console', () => {
   // CAPLog prints every result going "TO JS" and the bridge script logs the calls:
-  // the Apple sheet's code, token and name with them. Only on iOS: no Android plugin
-  // returns anything of the person
+  // the Apple sheet's code, token and name with them. Android too since the push token
+  // (its bridge logs every call with its data)
   assert.equal(config.ios.loggingBehavior, 'none');
   assert.equal(config.loggingBehavior, undefined);
-  assert.equal(config.android.loggingBehavior, undefined);
+  assert.equal(config.android.loggingBehavior, 'none');
   const descriptor = lee(`${CORE_IOS}/CAPInstanceDescriptor.swift`);
   assert.match(descriptor, /config\[keyPath: "ios\.loggingBehavior"\]/);
   assert.match(
@@ -1035,6 +1051,7 @@ test('iOS: our plugins are registered on the bridge before the first page loads'
     'GoogleEnPestanaPlugin',
     'EntrarConApplePlugin',
     'BarrasDelSistemaPlugin',
+    'AvisosDelMovilPlugin',
   ]) {
     assert.match(
       alCargar,
@@ -1123,7 +1140,7 @@ test('iOS: the bridge only reaches the plugins the web app uses, by name', () =>
   // not class names, not Cordova
   assert.match(
     puerta,
-    /static let permitidos: Set<String> = \["BarrasDelSistema", "Console", "EntrarConApple"\]/,
+    /static let permitidos: Set<String> = \["AvisosDelMovil", "BarrasDelSistema", "Console", "EntrarConApple"\]/,
   );
   assert.equal(
     pluginSwift(lee(`${IOS}/EntrarConApplePlugin.swift`)).nombre,
@@ -1408,4 +1425,477 @@ test('iOS: the Swift rules and their tests are built into the app', () => {
       `${raiz}ios/App/ReglasNativas/Tests/ReglasNativasTests/ReglasNativasTests.swift`,
     ),
   );
+});
+
+// Push notifications and the icon number (web ADR-018, API ADR-063): the plugin
+// `AvisosDelMovil`, with the same names on both platforms
+
+const AVISOS_JAVA = lee(`${PAQUETE}/AvisosDelMovilPlugin.java`);
+const AVISOS_SWIFT = lee(`${IOS}/AvisosDelMovilPlugin.swift`);
+const REGLAS_AVISOS = lee(`${REGLAS}/Avisos.swift`);
+const GRADLE_APP = lee('android/app/build.gradle');
+const METODOS_DE_AVISOS = ['abreAjustes', 'estado', 'pide', 'ponNumero'];
+
+test('push: the plugin exposes exactly what the web contract lists, on both platforms', () => {
+  assert.equal(nombreJava(AVISOS_JAVA), 'AvisosDelMovil');
+  assert.deepEqual(metodos(AVISOS_JAVA), METODOS_DE_AVISOS);
+  assert.deepEqual(pluginSwift(AVISOS_SWIFT), {
+    nombre: 'AvisosDelMovil',
+    metodos: METODOS_DE_AVISOS,
+  });
+  // The event of a tap, kept until the web app listens
+  assert.match(AVISOS_JAVA, /EVENTO = "avisoTocado";/);
+  assert.match(AVISOS_JAVA, /notifyListeners\(EVENTO, datos, true\)/);
+  assert.match(REGLAS_AVISOS, /static let eventoDelToque = "avisoTocado"/);
+  assert.match(
+    AVISOS_SWIFT,
+    /notifyListeners\(Avisos\.eventoDelToque, data: \["ruta": ruta\], retainUntilConsumed: true\)/,
+  );
+  // The answers the web app checks (web tokenDeAvisos)
+  for (const [permiso, valor] of [
+    ['CONCEDIDO', 'concedido'],
+    ['DENEGADO', 'denegado'],
+    ['SIN_PREGUNTAR', 'sin_preguntar'],
+  ]) {
+    assert.match(AVISOS_JAVA, new RegExp(`${permiso} = "${valor}";`));
+  }
+  assert.match(REGLAS_AVISOS, /case sinPreguntar = "sin_preguntar"/);
+  assert.match(AVISOS_JAVA, /PLATAFORMA = "ANDROID";/);
+  assert.match(REGLAS_AVISOS, /static let plataforma = "IOS"/);
+  // `entorno` only on iOS, from the profile the build was signed with
+  assert.doesNotMatch(AVISOS_JAVA, /entorno/);
+  assert.match(AVISOS_SWIFT, /datos\["entorno"\] = Self\.entorno\.rawValue/);
+  assert.match(REGLAS_AVISOS, /case produccion = "production"/);
+  assert.match(REGLAS_AVISOS, /case pruebas = "sandbox"/);
+  // The icon number of the API: 0 to 99
+  assert.match(AVISOS_JAVA, /MAXIMO_DEL_NUMERO = 99;/);
+  assert.match(REGLAS_AVISOS, /static let maximoDelNumero = 99/);
+  // iOS reads the raw value, so a Boolean (an NSNumber too) is not taken as 1 or 0
+  assert.ok(AVISOS_SWIFT.includes('Avisos.numero(call.options["numero"])'));
+  assert.ok(!AVISOS_SWIFT.includes('call.getInt('));
+  assert.ok(
+    REGLAS_AVISOS.includes('CFGetTypeID(numero) == CFBooleanGetTypeID()'),
+  );
+  // A tap reaches the page on the plugin thread, after any addListener queued there
+  assert.ok(
+    AVISOS_JAVA.includes(
+      'getBridge().execute(() -> notifyListeners(EVENTO, datos, true));',
+    ),
+  );
+});
+
+test('push: registered before the bridge starts, and reachable through the iOS gate', () => {
+  const actividad = lee(`${PAQUETE}/MainActivity.java`);
+  const registro = actividad.indexOf(
+    'registerPlugin(AvisosDelMovilPlugin.class)',
+  );
+  assert.ok(registro > -1 && registro < actividad.indexOf('super.onCreate'));
+  assert.match(
+    lee(`${IOS}/MainViewController.swift`),
+    /registerPluginInstance\(AvisosDelMovilPlugin\(\)\)/,
+  );
+  assert.match(proyecto, /\/\* AvisosDelMovilPlugin\.swift in Sources \*\/,/);
+});
+
+test('push: the route of a tap is read before the extras are dropped, and never from a replay', () => {
+  const actividad = lee(`${PAQUETE}/MainActivity.java`);
+  const lee_ = actividad.indexOf(
+    'String tocado = savedInstanceState == null ? AvisoTocado.de(getIntent()) : null;',
+  );
+  const quita = actividad.indexOf('getIntent().replaceExtras((Bundle) null);');
+  assert.ok(lee_ > -1 && lee_ < quita);
+  const tocado = lee(`${PAQUETE}/AvisoTocado.java`);
+  assert.match(tocado, /RUTA = "route";/);
+  assert.match(tocado, /FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY/);
+  // One leading slash, no `//` (another host), no backslash, no control characters,
+  // at most 512 characters; the same rule on iOS
+  assert.match(
+    tocado,
+    /ruta\.length\(\) > LARGO_MAXIMO \|\| !ruta\.startsWith\("\/"\) \|\| ruta\.startsWith\("\/\/"\)/,
+  );
+  assert.match(tocado, /letra == '\\\\' \|\| letra < 0x20 \|\| letra == 0x7f/);
+  assert.match(tocado, /LARGO_MAXIMO = 512;/);
+  assert.match(REGLAS_AVISOS, /largoMaximoDeLaRuta = 512/);
+  assert.match(
+    REGLAS_AVISOS,
+    /ruta\.unicodeScalars\.contains\(where: \{ \$0\.value < 0x20 \|\| \$0\.value == 0x7F \}\)/,
+  );
+  // An extra of another app that cannot be unparcelled is not a tap, never a crash
+  assert.match(
+    tocado,
+    /try \{\s*ruta = intent\.getStringExtra\(RUTA\);\s*\} catch \(RuntimeException \w+\) \{\s*(?:\/\/[^\n]*\n\s*)*return null;\s*\}/,
+  );
+  assert.doesNotMatch(tocado, /getExtras\(\)|SuppressWarnings/);
+  // The activity hands it over only if the plugin is there
+  assert.match(
+    actividad,
+    /PluginHandle avisos = bridge\.getPlugin\("AvisosDelMovil"\);\s*if \(avisos == null\) \{\s*return;\s*\}/,
+  );
+  // The same field on iOS: `route` at the root of the payload
+  assert.match(
+    AVISOS_SWIFT,
+    /Avisos\.ruta\(response\.notification\.request\.content\.userInfo\["route"\]\)/,
+  );
+  assert.match(
+    REGLAS_AVISOS,
+    /ruta\.hasPrefix\("\/"\), !ruta\.hasPrefix\("\/\/"\), !ruta\.contains\("\\\\"\)/,
+  );
+});
+
+test('push: Firebase Messaging only, from a pinned BoM, on Android only', () => {
+  assert.match(
+    lee('android/variables.gradle'),
+    /firebaseBomVersion = '\d+\.\d+\.\d+'/,
+  );
+  const firebase = [
+    ...GRADLE_APP.matchAll(/implementation[^\n]*com\.google\.firebase[^\n]*/g),
+  ].map((m) => m[0]);
+  assert.deepEqual(firebase, [
+    'implementation platform("com.google.firebase:firebase-bom:$firebaseBomVersion")',
+    'implementation "com.google.firebase:firebase-messaging"',
+  ]);
+  assert.doesNotMatch(GRADLE_APP, /firebase-analytics|crashlytics/);
+  // No token until the web app asks for one
+  assert.match(
+    manifiesto,
+    /android:name="firebase_messaging_auto_init_enabled"\s*android:value="false"/,
+  );
+  // No Google or Firebase SDK on iOS: APNs directly
+  for (const texto of [
+    proyecto,
+    lee('ios/App/CapApp-SPM/Package.swift'),
+    lee(
+      'ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved',
+    ),
+    AVISOS_SWIFT,
+    lee(`${IOS}/AppDelegate.swift`),
+  ]) {
+    assert.doesNotMatch(
+      texto,
+      /import Firebase|firebase-ios-sdk|GoogleService-Info|GoogleUtilities|FirebaseMessaging/i,
+    );
+  }
+  assert.ok(!existsSync(`${raiz}${IOS}/GoogleService-Info.plist`));
+});
+
+test('push: a release for the stores never builds without Firebase, unless the CI says so', () => {
+  // Only the exact value `true` opts out: -PsinFirebase=false, or a bare
+  // -PsinFirebase, still stops the release
+  assert.doesNotMatch(GRADLE_APP, /hasProperty\('sinFirebase'\)/);
+  // The bundle and the release APK stop without google-services.json: a release with no
+  // push would reach the store silently. Only the CI, which never has the file, builds
+  // its unsigned release with -PsinFirebase=true
+  assert.match(
+    GRADLE_APP,
+    /gradle\.taskGraph\.whenReady \{ grafo ->\s*def deLaTienda = grafo\.allTasks\.any \{ it\.name ==~ \/\(assemble\|bundle\|package\)Release\(Bundle\)\?\/ \}\s*if \(deLaTienda && !file\('google-services\.json'\)\.exists\(\) && project\.findProperty\('sinFirebase'\) != 'true'\) \{\s*throw new GradleException\(/,
+  );
+  const ci = lee('.github/workflows/ci.yml');
+  assert.equal((ci.match(/-PsinFirebase=true/g) ?? []).length, 1);
+  assert.match(
+    ci,
+    /\.\/gradlew assembleDebug assembleRelease -PsinFirebase=true --no-daemon/,
+  );
+  // The script that signs the bundle for Play never skips it
+  assert.doesNotMatch(lee('scripts/firmar-aab.sh'), /sinFirebase/);
+  assert.match(lee('scripts/firmar-aab.sh'), /bundleRelease/);
+});
+
+test("push: the build works without Firebase's configuration, which is never committed", () => {
+  // Its plugin only with the file: the CI has none and must still build
+  assert.match(
+    GRADLE_APP,
+    /if \(file\('google-services\.json'\)\.exists\(\)\) \{\s*apply plugin: 'com\.google\.gms\.google-services'\s*\}/,
+  );
+  assert.equal(
+    (
+      GRADLE_APP.match(/apply plugin: 'com\.google\.gms\.google-services'/g) ??
+      []
+    ).length,
+    1,
+  );
+  const ignorados = lee('.gitignore').split('\n');
+  assert.ok(ignorados.includes('google-services.json'));
+  assert.ok(ignorados.includes('GoogleService-Info.plist'));
+  // Without it there is no FirebaseApp: the plugin answers «denegado», no token
+  assert.match(
+    lee(`${PAQUETE}/TokenDeFirebase.java`),
+    /return !FirebaseApp\.getApps\(contexto\)\.isEmpty\(\);/,
+  );
+  assert.match(
+    AVISOS_JAVA,
+    /if \(!fuente\.configurada\(contexto\)\) \{\s*return DENEGADO;\s*\}/,
+  );
+});
+
+test('push: the Firebase service is not exported and only takes messaging events', () => {
+  const servicios = [
+    ...manifiesto.matchAll(/<service\b([^>]*)>([\s\S]*?)<\/service>/g),
+  ];
+  assert.equal(servicios.length, 1);
+  const [, atributos, cuerpo] = servicios[0];
+  assert.match(atributos, /android:name="\.ServicioDeAvisos"/);
+  assert.match(atributos, /android:exported="false"/);
+  assert.deepEqual(
+    [...cuerpo.matchAll(/<action android:name="([^"]+)"/g)].map((m) => m[1]),
+    ['com.google.firebase.MESSAGING_EVENT'],
+  );
+  assert.doesNotMatch(cuerpo, /<data|<category/);
+  assert.match(
+    lee(`${PAQUETE}/ServicioDeAvisos.java`),
+    /class ServicioDeAvisos extends FirebaseMessagingService/,
+  );
+});
+
+test("push: Firebase's notifications use the app's channel, monogram and colour", () => {
+  const meta = Object.fromEntries(
+    [
+      ...manifiesto.matchAll(
+        /<meta-data\s+android:name="(com\.google\.firebase\.messaging\.[^"]+)"\s+android:(?:value|resource)="([^"]+)"/g,
+      ),
+    ].map((m) => [m[1].split('.').pop(), m[2]]),
+  );
+  assert.deepEqual(meta, {
+    default_notification_channel_id: '@string/id_del_canal_de_avisos',
+    default_notification_icon: '@drawable/ic_aviso',
+    default_notification_color: '@color/color_de_los_avisos',
+  });
+  const textos = lee('android/app/src/main/res/values/strings.xml');
+  const id = textos.match(/name="id_del_canal_de_avisos"[^>]*>([^<]+)</)[1];
+  // The id the channel is created with, which never changes
+  assert.equal(id, 'avisos');
+  assert.match(
+    lee(`${PAQUETE}/CanalDeAvisos.java`),
+    new RegExp(`ID = "${id}";`),
+  );
+  // In the language of the phone. Spain first: Spanish by default (Catalan, Galician
+  // or Basque fall back to it), English in values-en, and no other folder of names
+  assert.match(textos, /name="canal_de_avisos">Avisos de Comeback Golf</);
+  assert.match(
+    textos,
+    /name="canal_de_avisos_con_la_app_abierta">Avisos con la app abierta</,
+  );
+  const ingles = lee('android/app/src/main/res/values-en/strings.xml');
+  assert.match(ingles, /name="canal_de_avisos">Comeback Golf notifications</);
+  assert.match(
+    ingles,
+    /name="canal_de_avisos_con_la_app_abierta">Comeback Golf notifications with the app open</,
+  );
+  assert.ok(!existsSync(`${raiz}android/app/src/main/res/values-es`));
+  // A monochrome vector: one colour, as Android requires of a small icon
+  const icono = lee('android/app/src/main/res/drawable/ic_aviso.xml');
+  assert.match(icono, /<vector /);
+  const colores = new Set(
+    [...icono.matchAll(/android:fillColor="([^"]+)"/g)].map((m) => m[1]),
+  );
+  assert.deepEqual([...colores], ['#FFFFFFFF']);
+  assert.match(
+    lee('android/app/src/main/res/values/colores_de_los_avisos.xml'),
+    /name="color_de_los_avisos">#222D24</,
+  );
+});
+
+test('push: a high importance channel, and the silent zero badge clears the tray', () => {
+  // A heads-up banner with sound, as on iOS. Android keeps the importance a channel
+  // was created with: changing it after a release needs a new id
+  const canal = lee(`${PAQUETE}/CanalDeAvisos.java`);
+  assert.match(
+    canal,
+    /new NotificationChannelCompat\.Builder\(ID, NotificationManagerCompat\.IMPORTANCE_HIGH\)\s*\.setName\(contexto\.getString\(R\.string\.canal_de_avisos\)\)\s*\.build\(\)/,
+  );
+  // Both channels are created high
+  assert.doesNotMatch(
+    canal,
+    /Builder\(ID\w*, NotificationManagerCompat\.IMPORTANCE_(?!HIGH)/,
+  );
+  // Android has no icon number but the notifications waiting: "0" (a string in the
+  // API's data) removes them, only for the silent message
+  const servicio = lee(`${PAQUETE}/ServicioDeAvisos.java`);
+  assert.match(servicio, /NUMERO = "badge";/);
+  assert.match(servicio, /NUMERO_CERO = "0";/);
+  assert.match(
+    servicio,
+    /if \(aviso == null\) \{\s*if \(NUMERO_CERO\.equals\(mensaje\.getData\(\)\.get\(NUMERO\)\)\) \{\s*CanalDeAvisos\.vacia\(this\);\s*\}\s*return;\s*\}/,
+  );
+  // One way to clear the tray, for the service and for ponNumero(0)
+  assert.match(
+    canal,
+    /static void vacia\(Context contexto\) \{\s*NotificationManagerCompat\.from\(contexto\)\.cancelAll\(\);\s*\}/,
+  );
+  assert.match(
+    AVISOS_JAVA,
+    /if \(numero == 0\) \{\s*CanalDeAvisos\.vacia\(getContext\(\)\);/,
+  );
+  for (const fichero of ['AvisosDelMovilPlugin', 'ServicioDeAvisos']) {
+    assert.doesNotMatch(
+      lee(`${PAQUETE}/${fichero}.java`),
+      /cancelAll|areNotificationsEnabled/,
+      fichero,
+    );
+  }
+});
+
+test('push: with the app open, the notification shows without sound', () => {
+  // Android: the app shows it itself, as a banner, on a channel with no sound and no
+  // vibration. Not setSilent, which drops the banner
+  const canal = lee(`${PAQUETE}/CanalDeAvisos.java`);
+  assert.match(canal, /ID_APP_ABIERTA = "avisos_app_abierta";/);
+  assert.match(
+    canal,
+    /new NotificationChannelCompat\.Builder\(ID_APP_ABIERTA, NotificationManagerCompat\.IMPORTANCE_HIGH\)\s*\.setName\([^)]*\)\)\s*\.setSound\(null, null\)\s*\.setVibrationEnabled\(false\)/,
+  );
+  assert.match(
+    canal,
+    /new NotificationCompat\.Builder\(contexto, ID_APP_ABIERTA\)/,
+  );
+  assert.doesNotMatch(canal, /setSilent/);
+  assert.match(
+    lee(`${PAQUETE}/ServicioDeAvisos.java`),
+    /CanalDeAvisos\.muestraConLaAppAbierta\(/,
+  );
+  assert.match(canal, /PendingIntent\.FLAG_IMMUTABLE/);
+  // iOS: banner, number and list, never sound
+  assert.match(
+    REGLAS_AVISOS,
+    /static let enPrimerPlano: UNNotificationPresentationOptions = \[\.banner, \.badge, \.list\]/,
+  );
+  assert.match(AVISOS_SWIFT, /completionHandler\(Avisos\.enPrimerPlano\)/);
+  // and no other presentation answered anywhere in the plugin
+  assert.equal((AVISOS_SWIFT.match(/completionHandler\(/g) ?? []).length, 2);
+  assert.doesNotMatch(AVISOS_SWIFT, /completionHandler\(\[/);
+});
+
+test("push: iOS takes the notification center before the launch ends, not Capacitor's router", () => {
+  const delegado = lee(`${IOS}/AppDelegate.swift`);
+  assert.match(
+    delegado,
+    /didFinishLaunchingWithOptions[\s\S]*?UNUserNotificationCenter\.current\(\)\.delegate = CentroDeAvisos\.compartido[\s\S]*?return true/,
+  );
+  assert.equal(config.ios.handleApplicationNotifications, false);
+  assert.match(
+    lee(`${CORE_IOS}/CAPInstanceDescriptor.swift`),
+    /config\[keyPath: "ios\.handleApplicationNotifications"\]/,
+  );
+  // The token and its failure reach the plugin as Capacitor's plugins expect them
+  assert.match(
+    delegado,
+    /didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data\) \{\s*NotificationCenter\.default\.post\(name: \.capacitorDidRegisterForRemoteNotifications, object: deviceToken\)/,
+  );
+  assert.match(
+    delegado,
+    /didFailToRegisterForRemoteNotificationsWithError error: Error\) \{\s*NotificationCenter\.default\.post\(name: \.capacitorDidFailToRegisterForRemoteNotifications, object: error\)/,
+  );
+  assert.match(
+    AVISOS_SWIFT,
+    /name: \.capacitorDidRegisterForRemoteNotifications/,
+  );
+  assert.match(
+    AVISOS_SWIFT,
+    /name: \.capacitorDidFailToRegisterForRemoteNotifications/,
+  );
+  // The token as the API stores it, and a wait that ends
+  assert.match(AVISOS_SWIFT, /datos\["token"\] = Avisos\.hex\(token\)/);
+  assert.match(REGLAS_AVISOS, /String\(format: "%02x", \$0\)/);
+  assert.match(REGLAS_AVISOS, /static let esperaDelToken: TimeInterval = 20/);
+  assert.match(AVISOS_JAVA, /ESPERA_DEL_TOKEN_MS = 20_000L;/);
+});
+
+test('push: the app-open notification is quiet, and the app is allowed per channel', () => {
+  const canal = lee(`${PAQUETE}/CanalDeAvisos.java`);
+  // A channel switched off by the person (importance none) is not allowed: the plugin
+  // answers «denegado» for the main one, and the app-open path checks its own
+  assert.match(
+    canal,
+    /suyo == null \|\| suyo\.getImportance\(\) != NotificationManagerCompat\.IMPORTANCE_NONE/,
+  );
+  assert.match(canal, /!puedeAvisar\(contexto, ID_APP_ABIERTA\)/);
+  assert.match(
+    AVISOS_JAVA,
+    /CanalDeAvisos\.puedeAvisar\(contexto, CanalDeAvisos\.ID\)/,
+  );
+  // Android 7 has no channels: no sound and no vibration, so no peek (documented)
+  assert.doesNotMatch(canal, /setVibrate\(new|DEFAULT_VIBRATE|DEFAULT_SOUND/);
+  assert.match(lee('docs/push-notifications.md'), /Android 7/);
+});
+
+test('push: the settings open on the UI thread, and the lock screen hides the body', () => {
+  assert.match(
+    AVISOS_JAVA,
+    /public void abreAjustes\(PluginCall call\) \{[\s\S]*?actividad\.runOnUiThread\(\(\) -> \{\s*try \{\s*actividad\.startActivity\(ajustes\(paquete\)\);/,
+  );
+  const canal = lee(`${PAQUETE}/CanalDeAvisos.java`);
+  assert.match(
+    canal,
+    /\.setVisibility\(NotificationCompat\.VISIBILITY_PRIVATE\)\s*\.setPublicVersion\(versionPublica\(contexto\)\)/,
+  );
+  assert.match(
+    lee('android/app/src/main/res/values/strings.xml'),
+    /name="aviso_en_la_pantalla_bloqueada">Tienes un aviso nuevo</,
+  );
+  assert.match(
+    lee('android/app/src/main/res/values-en/strings.xml'),
+    /name="aviso_en_la_pantalla_bloqueada">You have a new notification</,
+  );
+  // The channels are created when the plugin and the service start, not per notification
+  const muestra = canal.slice(
+    canal.indexOf('static void muestraConLaAppAbierta'),
+  );
+  assert.doesNotMatch(muestra, /crea\(contexto\)/);
+});
+
+test('push: the exported activity says what it takes, the tapped route included', () => {
+  const nota = manifiesto.slice(0, manifiesto.indexOf('<activity'));
+  assert.match(nota, /`route` extra of a tapped notification/);
+  assert.match(nota, /ADR-018/);
+});
+
+test('push: the iOS capability, and the encryption answer for App Store Connect', () => {
+  // Xcode signs `development`, and the export for TestFlight and the App Store turns it
+  // into `production` (docs/push-notifications.md)
+  assert.match(
+    lee(`${IOS}/App.entitlements`),
+    /<key>aps-environment<\/key>\s*<string>development<\/string>/,
+  );
+  assert.match(plist, /<key>ITSAppUsesNonExemptEncryption<\/key>\s*<false\/>/);
+  // Remote notifications need no background mode: the silent badge is an alert push
+  assert.doesNotMatch(plist, /UIBackgroundModes/);
+});
+
+test('push: nothing of a token or a notification is logged', () => {
+  // Capacitor's own logging is off on both platforms: its bridge logs every call with
+  // its data, and the results going to the page (the token among them)
+  assert.equal(config.ios.loggingBehavior, 'none');
+  assert.equal(config.android.loggingBehavior, 'none');
+  const capConfig = lee(
+    'node_modules/@capacitor/android/capacitor/src/main/java/com/getcapacitor/CapConfig.java',
+  );
+  assert.ok(capConfig.includes('"android.loggingBehavior"'));
+  assert.ok(capConfig.includes('loggingEnabled = false;'));
+  for (const fichero of [
+    'AvisosDelMovilPlugin',
+    'AvisoTocado',
+    'CanalDeAvisos',
+    'ServicioDeAvisos',
+    'TokenDeFirebase',
+    'FuenteDelToken',
+  ]) {
+    assert.doesNotMatch(
+      lee(`${PAQUETE}/${fichero}.java`),
+      /\bLog\.|Logger\.|System\.(out|err)|printStackTrace/,
+      fichero,
+    );
+  }
+  for (const texto of [
+    AVISOS_SWIFT,
+    REGLAS_AVISOS,
+    lee(`${IOS}/AppDelegate.swift`),
+  ]) {
+    assert.doesNotMatch(texto, /print\(|NSLog|os_log|Logger\(|CAPLog/);
+  }
+});
+
+test('push: the versions that bring it, iOS 1.1 (2) and Android 1.2 (3)', () => {
+  assert.deepEqual(ajustes('MARKETING_VERSION'), ['1.1', '1.1']);
+  assert.deepEqual(ajustes('CURRENT_PROJECT_VERSION'), ['2', '2']);
+  assert.match(GRADLE_APP, /versionCode 3\n/);
+  assert.match(GRADLE_APP, /versionName "1\.2"\n/);
 });

@@ -11,8 +11,8 @@ import UIKit
 
  Its one method takes one of two words and only changes colours: the colour of the
  status bar text and the background the WebView shows where the page does not
- paint (behind the page, and when it bounces). It is the only method of ours the
- web app can call (see the security table in the README).
+ paint (behind the page, and when it bounces). See the security table in the README
+ for every method of ours the web app can call.
  */
 @objc(BarrasDelSistemaPlugin)
 public class BarrasDelSistemaPlugin: CAPPlugin, CAPBridgedPlugin {

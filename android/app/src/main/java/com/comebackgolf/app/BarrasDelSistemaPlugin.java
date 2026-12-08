@@ -22,8 +22,9 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  * dark mode two light strips showed. With a newer WebView the page goes edge to edge
  * and only the colour of the icons matters.
  *
- * Its one method takes one of two words and only changes colours: it is the only
- * method of ours the web app can call (see the security table in the README).
+ * Its one method takes one of two words and only changes colours. With those of
+ * AvisosDelMovilPlugin, the only methods of ours the web app can call (see the
+ * security table in the README).
  */
 @CapacitorPlugin(name = "BarrasDelSistema")
 public class BarrasDelSistemaPlugin extends Plugin {

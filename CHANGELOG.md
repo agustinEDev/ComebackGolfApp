@@ -6,6 +6,43 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 
 ## [Unreleased]
 
+iOS 1.1 (build 2) and Android 1.2 (`versionCode` 3): push notifications. Needs the API with
+ADR-063 and ADR-064 and the web app with ADR-018 in production first.
+
+### Added
+
+- **Push notifications and the icon number.** A plugin, `AvisosDelMovil`, with what the web
+  app expects (web ADR-018): `estado()` (`concedido`, `denegado` or `sin_preguntar`, never
+  asks), `pide()` (asks once and, granted, returns the token: APNs in lowercase hex with its
+  environment, `sandbox` or `production`, read from the profile the build carries; FCM on
+  Android; rejects with `fallo` or after 20 s with `tiempo`), `ponNumero({numero})` (0 to 99;
+  on Android 0 removes the app's notifications, as Android has no number of its own),
+  `abreAjustes()` and the event `avisoTocado` with the `route` of a tapped notification
+  (a path that starts with `/`, kept until the web app listens when the tap opened the app;
+  replays from the recent apps ignored). With the app open a notification shows without
+  sound. iOS: APNs only, the `aps-environment` entitlement, the app's own notification
+  center delegate set at launch (Capacitor's router off), and the plugin is the fourth the
+  bridge lets through by name. Android: Firebase Cloud Messaging only (pinned BoM, no
+  token until asked), a service that is not exported, `POST_NOTIFICATIONS`, the channel
+  «Avisos de Comeback Golf» (high importance: a heads-up banner with sound, as on iOS), a
+  monochrome monogram on Deep Forest, and the silent badge message with `"0"` removing the
+  app's notifications from the tray (nothing pending, also when seen elsewhere). With the
+  app open a notification shows its banner on a second channel, «Avisos con la app
+  abierta», with no sound and no vibration (on Android 7, with no channels, only its icon);
+  the channel names follow the phone's language, Spanish by default and English in
+  `values-en`; a channel switched off by the person counts as `denegado`.
+  A tapped notification's route must start with one `/` and have no `\`. Without
+  `google-services.json` (never committed) debug builds work with no push, and a release
+  APK or bundle stops (only the CI builds its release past it, with `-PsinFirebase=true`)
+  (`docs/push-notifications.md`). A tap's route is read without
+  unparcelling other extras (a foreign one cannot crash the app) and is at most 512
+  characters with no control characters; on the lock screen a notification the app shows
+  reads only «Tienes un aviso nuevo». Before the store review, the data safety form, the
+  App Store privacy label and the web privacy policy must name the push token and who
+  delivers it (Google, Apple). Capacitor's own logging is off on Android too
+  (`android.loggingBehavior: none`); a tap reaches the page on Capacitor's plugin thread;
+  on iOS a Boolean is not an icon number.
+
 ## [1.1.0] - 2026-12-03
 
 Android `versionCode` 2 (`versionName` 1.1): the first Play build with Sign in with Apple. Needs API 2.86.0 and web 2.100.0, already in production.

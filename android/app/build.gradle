@@ -28,8 +28,8 @@ android {
         applicationId "com.comebackgolf.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
-        versionName "1.1"
+        versionCode 3
+        versionName "1.2"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
@@ -87,6 +87,10 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    // Push notifications: Firebase Cloud Messaging and nothing else of Firebase (no
+    // Analytics), at the versions of a pinned BoM
+    implementation platform("com.google.firebase:firebase-bom:$firebaseBomVersion")
+    implementation "com.google.firebase:firebase-messaging"
     testImplementation "junit:junit:$junitVersion"
     testImplementation "org.robolectric:robolectric:4.18.1"
     testImplementation "org.mockito:mockito-core:5.24.0"
@@ -134,11 +138,19 @@ tasks.register('jacocoTestCoverageVerification', JacocoCoverageVerification) {
     }
 }
 
-try {
-    def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
-        apply plugin: 'com.google.gms.google-services'
+// Firebase's configuration (android/app/google-services.json, never committed) is
+// only read when the file is there: without it debug builds and the tests work all the
+// same, with no push (AvisosDelMovil answers «denegado»). A release APK or bundle stops
+// without it, so one with no push never reaches the store; only the CI, which never
+// has the file, builds its unsigned release with -PsinFirebase=true (exactly `true`)
+gradle.taskGraph.whenReady { grafo ->
+    def deLaTienda = grafo.allTasks.any { it.name ==~ /(assemble|bundle|package)Release(Bundle)?/ }
+    if (deLaTienda && !file('google-services.json').exists() && project.findProperty('sinFirebase') != 'true') {
+        throw new GradleException('A release needs android/app/google-services.json (push notifications): see docs/push-notifications.md')
     }
-} catch(Exception e) {
-    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
+if (file('google-services.json').exists()) {
+    apply plugin: 'com.google.gms.google-services'
+} else {
+    logger.lifecycle('google-services.json not found: the app is built without push notifications')
 }

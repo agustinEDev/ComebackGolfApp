@@ -10,11 +10,13 @@
   "appendUserAgent": "ComebackGolfApp",
   "backgroundColor": "#f8f7f2",
   "android": {
-    "allowMixedContent": false
+    "allowMixedContent": false,
+    "loggingBehavior": "none"
   },
   "ios": {
     "limitsNavigationsToAppBoundDomains": true,
-    "loggingBehavior": "none"
+    "loggingBehavior": "none",
+    "handleApplicationNotifications": false
   },
   "plugins": {
     "CapacitorHttp": {
