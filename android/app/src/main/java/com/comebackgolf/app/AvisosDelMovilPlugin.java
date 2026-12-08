@@ -134,7 +134,7 @@ public class AvisosDelMovilPlugin extends Plugin {
         return permisoDe(
             Build.VERSION.SDK_INT,
             getPermissionState(AVISOS),
-            CanalDeAvisos.puedeAvisar(contexto)
+            CanalDeAvisos.puedeAvisar(contexto, CanalDeAvisos.ID)
         );
     }
 

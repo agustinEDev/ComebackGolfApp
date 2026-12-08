@@ -259,6 +259,50 @@ public class AvisosDelMovilPluginTest {
         assertEquals("denegado", resuelto(estado).getString("permiso"));
     }
 
+    /** The person switched one channel off in the settings (importance «none»). */
+    static void apagaElCanal(String id) {
+        NotificationManager gestor = RuntimeEnvironment.getApplication().getSystemService(NotificationManager.class);
+        gestor.deleteNotificationChannel(id);
+        gestor.createNotificationChannel(new NotificationChannel(id, id, NotificationManager.IMPORTANCE_NONE));
+    }
+
+    @Test
+    public void conElCanalDeAvisosApagadoEsDenegado() {
+        concede();
+        apagaElCanal(CanalDeAvisos.ID);
+        PluginCall estado = llamada();
+        PluginCall pide = llamada();
+
+        plugin.estado(estado);
+        plugin.pide(pide);
+
+        assertEquals("denegado", resuelto(estado).getString("permiso"));
+        assertEquals("denegado", resuelto(pide).getString("permiso"));
+        assertTrue(fuente.pedidas.isEmpty());
+    }
+
+    @Test
+    public void sinElCanalCreadoTodaviaSigueConcedido() {
+        concede();
+        app().getSystemService(NotificationManager.class).deleteNotificationChannel(CanalDeAvisos.ID);
+        PluginCall estado = llamada();
+
+        plugin.estado(estado);
+
+        assertEquals("concedido", resuelto(estado).getString("permiso"));
+    }
+
+    @Test
+    public void conSoloElCanalDeLaAppAbiertaApagadoSigueConcedido() {
+        concede();
+        apagaElCanal(CanalDeAvisos.ID_APP_ABIERTA);
+        PluginCall estado = llamada();
+
+        plugin.estado(estado);
+
+        assertEquals("concedido", resuelto(estado).getString("permiso"));
+    }
+
     // P6
 
     private void contesta(boolean si) {
@@ -540,6 +584,15 @@ public class AvisosDelMovilPluginTest {
     @Test
     @Config(qualifiers = "es")
     public void losCanalesEnElIdiomaDelMovil() {
+        NotificationManager gestor = app().getSystemService(NotificationManager.class);
+        assertEquals("Avisos de Comeback Golf", gestor.getNotificationChannel("avisos").getName().toString());
+        assertEquals("Avisos con la app abierta", gestor.getNotificationChannel("avisos_app_abierta").getName().toString());
+    }
+
+    @Test
+    @Config(qualifiers = "ca")
+    public void sinSuIdiomaLosCanalesSalenEnCastellano() {
+        // Spain first: Catalan, Galician or Basque fall back to Spanish, not to English
         NotificationManager gestor = app().getSystemService(NotificationManager.class);
         assertEquals("Avisos de Comeback Golf", gestor.getNotificationChannel("avisos").getName().toString());
         assertEquals("Avisos con la app abierta", gestor.getNotificationChannel("avisos_app_abierta").getName().toString());

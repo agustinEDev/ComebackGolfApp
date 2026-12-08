@@ -17,9 +17,13 @@
              returns from Google's and Apple's sign-in (the App Links below), which
              VueltaDeGoogle and VueltaDeApple check and rebuild before the WebView
              loads them, and only while the app is waiting for one (SalidaAGoogle,
-             SalidaAApple). Any app can send those Intents; nothing in them is
-             trusted, and their extras are dropped. Revisit this, and web ADR-014
-             and ADR-016, if the activity ever takes anything else. -->
+             SalidaAApple). And the `route` extra of a tapped notification
+             (AvisoTocado), read before every other extra is dropped: any app can
+             send it, so it is only a path of the site («/», no «//», no «\»), which
+             the web app checks again before opening it (web ADR-018,
+             docs/push-notifications.md). Any app can send these Intents; nothing in
+             them is trusted. Revisit this, and web ADR-014, ADR-016 and ADR-018, if
+             the activity ever takes anything else. -->
         <!-- nosemgrep: java.android.security.exported_activity.exported_activity -->
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"

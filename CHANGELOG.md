@@ -28,7 +28,9 @@ ADR-063 and ADR-064 and the web app with ADR-018 in production first.
   monochrome monogram on Deep Forest, and the silent badge message with `"0"` removing the
   app's notifications from the tray (nothing pending, also when seen elsewhere). With the
   app open a notification shows its banner on a second channel, «Avisos con la app
-  abierta», with no sound and no vibration; the channel names follow the phone's language.
+  abierta», with no sound and no vibration (on Android 7, with no channels, only its icon);
+  the channel names follow the phone's language, Spanish by default and English in
+  `values-en`; a channel switched off by the person counts as `denegado`.
   A tapped notification's route must start with one `/` and have no `\`. Without
   `google-services.json` (never committed) debug builds work with no push, and a release
   APK or bundle stops (only the CI builds its release past it, with `-PsinFirebase=true`)

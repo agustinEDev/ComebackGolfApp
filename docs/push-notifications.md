@@ -31,7 +31,9 @@ is kept until the web app listens (`retainUntilConsumed`). Nothing is logged.
 - **Permission states.** `sin_preguntar` only while the system has never answered. On
   Android 13+, once it said no (also «ask later», which Android would let ask once more)
   it is `denegado`: the web app points to Settings and `pide()` never asks again.
-  Provisional on iOS counts as granted. Granted but switched off in Settings is `denegado`.
+  Provisional on iOS counts as granted. Granted but switched off in Settings is `denegado`: the whole app, or on Android 8+
+  its channel «Avisos de Comeback Golf»; with the app open, the notification is only shown
+  if «Avisos con la app abierta» is on.
 - **iOS environment.** Xcode signs `aps-environment = development`; exporting for
   TestFlight or the App Store re-signs it `production` (Apple's own behaviour with
   automatic signing; a `production` value in the file would not match the development
@@ -48,9 +50,12 @@ is kept until the web app listens (`retainUntilConsumed`). Nothing is logged.
   Forest. With the app open the app shows it on a second channel, «Avisos con la app
   abierta» (`avisos_app_abierta`, high importance with no sound and no vibration): the
   same banner, quiet, as iOS does (a notification marked silent would lose the banner).
+  On Android 7 there are no channels, and a notification only peeks with sound or
+  vibration: with the app open it only shows its icon in the status bar there.
   Android keeps the importance and sound a channel was created with: changing either
-  after a release needs a new channel id. The channel names follow the phone's language
-  (English by default, Spanish in `values-es`). Android has no icon number but the notifications waiting, so the
+  after a release needs a new channel id. The channel names follow the phone's language,
+  Spain first: Spanish by default (Catalan, Galician or Basque fall back to it), English
+  in `values-en`. Android has no icon number but the notifications waiting, so the
   silent badge message with `data.badge` `"0"` removes the app's notifications from the
   tray (as `ponNumero(0)`); any other number does nothing.
 - **Android without `google-services.json`** (the CI, a fresh clone): debug builds and the

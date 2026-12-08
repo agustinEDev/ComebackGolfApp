@@ -53,17 +53,25 @@ final class CanalDeAvisos {
     }
 
     /**
-     * Whether the app may show notifications: Android 13 asks for the permission; before,
-     * notifications are on unless switched off in the settings.
+     * Whether the app may show notifications on a channel: Android 13 asks for the
+     * permission; before, notifications are on unless switched off in the settings, for
+     * the whole app or (Android 8+) for that channel. A channel not created yet counts as
+     * on: it is created with high importance.
      */
-    static boolean puedeAvisar(Context contexto) {
+    static boolean puedeAvisar(Context contexto, String canal) {
         if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(contexto, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             return false;
         }
-        return NotificationManagerCompat.from(contexto).areNotificationsEnabled();
+        NotificationManagerCompat avisos = NotificationManagerCompat.from(contexto);
+        if (!avisos.areNotificationsEnabled()) {
+            return false;
+        }
+        // Null before Android 8, where there are no channels
+        NotificationChannelCompat suyo = avisos.getNotificationChannelCompat(canal);
+        return suyo == null || suyo.getImportance() != NotificationManagerCompat.IMPORTANCE_NONE;
     }
 
     /**
@@ -76,10 +84,12 @@ final class CanalDeAvisos {
 
     /**
      * A notification that arrived with the app open: a banner without sound or vibration.
+     * On Android 7 (no channels) a notification only peeks with sound or vibration, so
+     * there it only shows its icon in the status bar.
      * Tapping it opens its route, as a tap on one shown by the system does.
      */
     static void muestraConLaAppAbierta(Context contexto, String cuerpo, Integer numero, String ruta) {
-        if (cuerpo == null || !puedeAvisar(contexto)) {
+        if (cuerpo == null || !puedeAvisar(contexto, ID_APP_ABIERTA)) {
             return;
         }
         crea(contexto);

@@ -182,6 +182,35 @@ public class ServicioDeAvisosTest {
     }
 
     @Test
+    public void conElCanalDeLaAppAbiertaApagadoNoSeMuestraNada() {
+        AvisosDelMovilPluginTest.apagaElCanal(CanalDeAvisos.ID_APP_ABIERTA);
+
+        servicio.onMessageReceived(mensaje("Hola", "1", "/", null));
+
+        assertTrue(enLaBandeja().isEmpty());
+    }
+
+    @Test
+    public void unCanalQueAunNoExisteCuentaComoEncendido() {
+        // Deleted (or never created): it is created high on the way, and the banner shows
+        app().getSystemService(NotificationManager.class).deleteNotificationChannel(CanalDeAvisos.ID_APP_ABIERTA);
+
+        servicio.onMessageReceived(mensaje("Hola", "1", "/", null));
+
+        assertEquals(1, enLaBandeja().size());
+        assertNotNull(app().getSystemService(NotificationManager.class).getNotificationChannel(CanalDeAvisos.ID_APP_ABIERTA));
+    }
+
+    @Test
+    public void conSoloElOtroCanalApagadoSeMuestra() {
+        AvisosDelMovilPluginTest.apagaElCanal(CanalDeAvisos.ID);
+
+        servicio.onMessageReceived(mensaje("Hola", "1", "/", null));
+
+        assertEquals(1, enLaBandeja().size());
+    }
+
+    @Test
     public void sinCuerpoNoSeMuestraNada() {
         Bundle datos = new Bundle();
         datos.putString("gcm.n.e", "1");

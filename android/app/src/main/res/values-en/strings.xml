@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- The notification channels on a phone in English (CanalDeAvisos) -->
+    <string name="canal_de_avisos">Comeback Golf notifications</string>
+    <string name="canal_de_avisos_con_la_app_abierta">Comeback Golf notifications with the app open</string>
+</resources>

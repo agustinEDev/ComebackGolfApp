@@ -142,10 +142,10 @@ tasks.register('jacocoTestCoverageVerification', JacocoCoverageVerification) {
 // only read when the file is there: without it debug builds and the tests work all the
 // same, with no push (AvisosDelMovil answers «denegado»). A release APK or bundle stops
 // without it, so one with no push never reaches the store; only the CI, which never
-// has the file, builds its unsigned release with -PsinFirebase=true
+// has the file, builds its unsigned release with -PsinFirebase=true (exactly `true`)
 gradle.taskGraph.whenReady { grafo ->
     def deLaTienda = grafo.allTasks.any { it.name ==~ /(assemble|bundle|package)Release(Bundle)?/ }
-    if (deLaTienda && !file('google-services.json').exists() && !project.hasProperty('sinFirebase')) {
+    if (deLaTienda && !file('google-services.json').exists() && project.findProperty('sinFirebase') != 'true') {
         throw new GradleException('A release needs android/app/google-services.json (push notifications): see docs/push-notifications.md')
     }
 }
