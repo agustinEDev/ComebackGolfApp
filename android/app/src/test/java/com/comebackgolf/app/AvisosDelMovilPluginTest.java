@@ -33,6 +33,7 @@ import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.After;
 import org.junit.Before;
@@ -532,12 +533,18 @@ public class AvisosDelMovilPluginTest {
         return call;
     }
 
+    private void escucha(PluginCall oyente) {
+        // As a call from the page: on the plugin thread
+        HiloDeLosPlugins.enElHilo(actividad.getBridge(), () -> plugin.addListener(oyente));
+    }
+
     @Test
     public void unToqueSeGuardaHastaQueLaWebEscucha() {
         plugin.tocado("/competitions/42");
+        HiloDeLosPlugins.drena(actividad.getBridge());
         PluginCall oyente = oyente();
 
-        plugin.addListener(oyente);
+        escucha(oyente);
 
         assertEquals("/competitions/42", resuelto(oyente).getString("ruta"));
     }
@@ -545,11 +552,28 @@ public class AvisosDelMovilPluginTest {
     @Test
     public void conLaWebEscuchandoLlegaEnElMomento() {
         PluginCall oyente = oyente();
-        plugin.addListener(oyente);
+        escucha(oyente);
 
         plugin.tocado("/");
+        HiloDeLosPlugins.drena(actividad.getBridge());
 
         assertEquals("/", resuelto(oyente).getString("ruta"));
+    }
+
+    @Test
+    public void elToqueVaPorElHiloDeLosPlugins() {
+        // Delivered on the plugin thread, after what is queued there (an addListener),
+        // never from the UI thread at the same time
+        PluginCall oyente = oyente();
+        escucha(oyente);
+        CountDownLatch suelta = HiloDeLosPlugins.detiene(actividad.getBridge());
+
+        plugin.tocado("/matches/1");
+        verify(oyente, never()).resolve(any());
+
+        suelta.countDown();
+        HiloDeLosPlugins.drena(actividad.getBridge());
+        assertEquals("/matches/1", resuelto(oyente).getString("ruta"));
     }
 
     @Test
@@ -557,9 +581,10 @@ public class AvisosDelMovilPluginTest {
         for (String ruta : new String[] { null, "", "competitions", "https://evil.example/" }) {
             plugin.tocado(ruta);
         }
+        HiloDeLosPlugins.drena(actividad.getBridge());
         PluginCall oyente = oyente();
 
-        plugin.addListener(oyente);
+        escucha(oyente);
 
         verify(oyente, never()).resolve(any());
     }

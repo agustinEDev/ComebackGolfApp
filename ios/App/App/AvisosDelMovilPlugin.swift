@@ -18,7 +18,7 @@ import UserNotifications
    web app listens when the tap opened the app.
 
  APNs only, no Firebase on iOS. Nothing it handles is logged, and Capacitor's logging
- is off on iOS (`ios.loggingBehavior` = `none`).
+ is off (`ios.loggingBehavior` and `android.loggingBehavior` = `none`).
  */
 @objc(AvisosDelMovilPlugin)
 public class AvisosDelMovilPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -84,7 +84,7 @@ public class AvisosDelMovilPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func ponNumero(_ call: CAPPluginCall) {
-        guard let numero = Avisos.numero(call.getInt("numero")) else {
+        guard let numero = Avisos.numero(call.options["numero"]) else {
             call.reject("numero must be an integer from 0 to \(Avisos.maximoDelNumero)")
             return
         }

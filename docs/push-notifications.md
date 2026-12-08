@@ -25,7 +25,10 @@ side of each: the plugin `AvisosDelMovil`, iOS 1.1 (build 2) and Android 1.2 (co
 `fallo` (APNs or FCM failed) or `tiempo` (no token in 20 s). A route is only taken when it
 is a string that starts with one `/` (not `//`) and has no `\`; the web app checks it
 again. A tap that opens the app
-is kept until the web app listens (`retainUntilConsumed`). Nothing is logged.
+is kept until the web app listens (`retainUntilConsumed`), delivered on Capacitor's plugin
+thread (after any `addListener` queued there). Nothing is logged, and Capacitor's own
+logging is off on both platforms (`loggingBehavior: none`): its bridge would print every
+call and the token on its way to the page.
 
 ### Decisions
 

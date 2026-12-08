@@ -10,7 +10,8 @@
   "appendUserAgent": "ComebackGolfApp",
   "backgroundColor": "#f8f7f2",
   "android": {
-    "allowMixedContent": false
+    "allowMixedContent": false,
+    "loggingBehavior": "none"
   },
   "ios": {
     "limitsNavigationsToAppBoundDomains": true,

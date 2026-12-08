@@ -47,10 +47,17 @@ public enum Avisos {
     /// The longest route taken (in UTF-16 units, as on Android): longer than any path
     public static let largoMaximoDeLaRuta = 512
 
-    /// The icon number the web app asks for, from 0 (none) to 99; nil for anything else
-    public static func numero(_ valor: Int?) -> Int? {
-        guard let valor, (0...maximoDelNumero).contains(valor) else { return nil }
-        return valor
+    /**
+     The icon number the web app asks for, from 0 (none) to 99, as the bridge hands it
+     over; nil for anything else. A Boolean is not a number, although it reaches the app
+     as an NSNumber that would read as 1 or 0
+     */
+    public static func numero(_ valor: Any?) -> Int? {
+        if let numero = valor as? NSNumber, CFGetTypeID(numero) == CFBooleanGetTypeID() {
+            return nil
+        }
+        guard let entero = valor as? Int, (0...maximoDelNumero).contains(entero) else { return nil }
+        return entero
     }
 }
 

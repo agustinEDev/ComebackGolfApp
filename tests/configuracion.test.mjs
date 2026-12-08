@@ -989,11 +989,11 @@ test("iOS: a new window to Apple's sign-in is refused, not sent to Safari, and t
 
 test('iOS: Capacitor logs nothing, so no plugin result reaches the console', () => {
   // CAPLog prints every result going "TO JS" and the bridge script logs the calls:
-  // the Apple sheet's code, token and name with them. Only on iOS: no Android plugin
-  // returns anything of the person
+  // the Apple sheet's code, token and name with them. Android too since the push token
+  // (its bridge logs every call with its data)
   assert.equal(config.ios.loggingBehavior, 'none');
   assert.equal(config.loggingBehavior, undefined);
-  assert.equal(config.android.loggingBehavior, undefined);
+  assert.equal(config.android.loggingBehavior, 'none');
   const descriptor = lee(`${CORE_IOS}/CAPInstanceDescriptor.swift`);
   assert.match(descriptor, /config\[keyPath: "ios\.loggingBehavior"\]/);
   assert.match(
@@ -1470,6 +1470,18 @@ test('push: the plugin exposes exactly what the web contract lists, on both plat
   // The icon number of the API: 0 to 99
   assert.match(AVISOS_JAVA, /MAXIMO_DEL_NUMERO = 99;/);
   assert.match(REGLAS_AVISOS, /static let maximoDelNumero = 99/);
+  // iOS reads the raw value, so a Boolean (an NSNumber too) is not taken as 1 or 0
+  assert.ok(AVISOS_SWIFT.includes('Avisos.numero(call.options["numero"])'));
+  assert.ok(!AVISOS_SWIFT.includes('call.getInt('));
+  assert.ok(
+    REGLAS_AVISOS.includes('CFGetTypeID(numero) == CFBooleanGetTypeID()'),
+  );
+  // A tap reaches the page on the plugin thread, after any addListener queued there
+  assert.ok(
+    AVISOS_JAVA.includes(
+      'getBridge().execute(() -> notifyListeners(EVENTO, datos, true));',
+    ),
+  );
 });
 
 test('push: registered before the bridge starts, and reachable through the iOS gate', () => {
@@ -1849,6 +1861,15 @@ test('push: the iOS capability, and the encryption answer for App Store Connect'
 });
 
 test('push: nothing of a token or a notification is logged', () => {
+  // Capacitor's own logging is off on both platforms: its bridge logs every call with
+  // its data, and the results going to the page (the token among them)
+  assert.equal(config.ios.loggingBehavior, 'none');
+  assert.equal(config.android.loggingBehavior, 'none');
+  const capConfig = lee(
+    'node_modules/@capacitor/android/capacitor/src/main/java/com/getcapacitor/CapConfig.java',
+  );
+  assert.ok(capConfig.includes('"android.loggingBehavior"'));
+  assert.ok(capConfig.includes('loggingEnabled = false;'));
   for (const fichero of [
     'AvisosDelMovilPlugin',
     'AvisoTocado',

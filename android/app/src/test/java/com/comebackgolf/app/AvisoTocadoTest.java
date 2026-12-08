@@ -73,6 +73,12 @@ public class AvisoTocadoTest {
         return (AvisosDelMovilPlugin) actividad.getBridge().getPlugin("AvisosDelMovil").getInstance();
     }
 
+    /** Whatever the activity handed over has run, then the page listens, on the plugin thread. */
+    private static void escucha(MainActivity actividad, PluginCall oyente) {
+        HiloDeLosPlugins.drena(actividad.getBridge());
+        HiloDeLosPlugins.enElHilo(actividad.getBridge(), () -> plugin(actividad).addListener(oyente));
+    }
+
     private static String ruta(PluginCall oyente) {
         ArgumentCaptor<JSObject> datos = ArgumentCaptor.forClass(JSObject.class);
         verify(oyente).resolve(datos.capture());
@@ -129,7 +135,7 @@ public class AvisoTocadoTest {
         ActivityController<MainActivity> controlador = Robolectric.buildActivity(MainActivity.class, toque("/matches/3")).setup();
         PluginCall oyente = oyente();
 
-        plugin(controlador.get()).addListener(oyente);
+        escucha(controlador.get(), oyente);
 
         assertEquals("/matches/3", ruta(oyente));
         // Capacitor never sees the extra
@@ -140,10 +146,11 @@ public class AvisoTocadoTest {
     public void conLaAppAbiertaElToqueLlegaYNoCargaNada() {
         ActivityController<MainActivity> controlador = Robolectric.buildActivity(MainActivity.class).setup();
         PluginCall oyente = oyente();
-        plugin(controlador.get()).addListener(oyente);
+        escucha(controlador.get(), oyente);
         String antes = controlador.get().getBridge().getWebView().getUrl();
 
         controlador.newIntent(toque("/matches/4"));
+        HiloDeLosPlugins.drena(controlador.get().getBridge());
 
         assertEquals("/matches/4", ruta(oyente));
         assertEquals(antes, controlador.get().getBridge().getWebView().getUrl());
@@ -153,10 +160,11 @@ public class AvisoTocadoTest {
     public void conLaAppAbiertaUnaRutaMalaNoAvisa() {
         ActivityController<MainActivity> controlador = Robolectric.buildActivity(MainActivity.class).setup();
         PluginCall oyente = oyente();
-        plugin(controlador.get()).addListener(oyente);
+        escucha(controlador.get(), oyente);
 
         controlador.newIntent(toque("matches/4"));
         controlador.newIntent(toque("/matches/4").addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY));
+        HiloDeLosPlugins.drena(controlador.get().getBridge());
 
         verify(oyente, never()).resolve(any());
     }
@@ -167,7 +175,7 @@ public class AvisoTocadoTest {
             .setup(new Bundle());
         PluginCall oyente = oyente();
 
-        plugin(controlador.get()).addListener(oyente);
+        escucha(controlador.get(), oyente);
 
         verify(oyente, never()).resolve(any());
     }
@@ -178,7 +186,7 @@ public class AvisoTocadoTest {
         ActivityController<MainActivity> controlador = Robolectric.buildActivity(MainActivity.class, intent).setup();
         PluginCall oyente = oyente();
 
-        plugin(controlador.get()).addListener(oyente);
+        escucha(controlador.get(), oyente);
 
         verify(oyente, never()).resolve(any());
     }

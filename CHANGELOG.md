@@ -39,7 +39,9 @@ ADR-063 and ADR-064 and the web app with ADR-018 in production first.
   characters with no control characters; on the lock screen a notification the app shows
   reads only «Tienes un aviso nuevo». Before the store review, the data safety form, the
   App Store privacy label and the web privacy policy must name the push token and who
-  delivers it (Google, Apple).
+  delivers it (Google, Apple). Capacitor's own logging is off on Android too
+  (`android.loggingBehavior: none`); a tap reaches the page on Capacitor's plugin thread;
+  on iOS a Boolean is not an icon number.
 
 ## [1.1.0] - 2026-12-03
 

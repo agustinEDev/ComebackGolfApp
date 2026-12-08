@@ -39,7 +39,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *   when the tap opened the app (MainActivity hands it over).
  *
  * Without a Firebase configuration in the build there is no push: «denegado» and no
- * token. Nothing it handles is logged.
+ * token. Nothing it handles is logged, and Capacitor's own logging, which would print
+ * every call and the token on its way to the page, is off (`android.loggingBehavior`).
  */
 @CapacitorPlugin(
     name = "AvisosDelMovil",
@@ -131,7 +132,9 @@ public class AvisosDelMovilPlugin extends Plugin {
         }
         JSObject datos = new JSObject();
         datos.put("ruta", ruta);
-        notifyListeners(EVENTO, datos, true);
+        // On the plugin thread, where the page's addListener runs: one after the other,
+        // so a tap is never lost between keeping it and the listener arriving
+        getBridge().execute(() -> notifyListeners(EVENTO, datos, true));
     }
 
     private String permiso() {

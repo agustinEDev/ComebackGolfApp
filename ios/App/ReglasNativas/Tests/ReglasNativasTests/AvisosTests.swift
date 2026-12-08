@@ -70,6 +70,25 @@ final class AvisosTests: XCTestCase {
         XCTAssertNil(Avisos.numero(-1))
         XCTAssertNil(Avisos.numero(100))
         XCTAssertNil(Avisos.numero(nil))
+        // As the bridge hands it over: numbers from JSON are NSNumber
+        XCTAssertEqual(Avisos.numero(NSNumber(value: 3)), 3)
+        XCTAssertEqual(Avisos.numero(NSNumber(value: 0)), 0)
+    }
+
+    func testABooleanIsNotANumber() {
+        // true and false come as NSNumber too, and would read as 1 and 0
+        XCTAssertNil(Avisos.numero(true))
+        XCTAssertNil(Avisos.numero(false))
+        XCTAssertNil(Avisos.numero(NSNumber(value: true)))
+        XCTAssertNil(Avisos.numero(NSNumber(value: false)))
+        XCTAssertNil(Avisos.numero(kCFBooleanTrue))
+    }
+
+    func testNothingElseIsANumber() {
+        XCTAssertNil(Avisos.numero("3"))
+        XCTAssertNil(Avisos.numero(3.5))
+        XCTAssertNil(Avisos.numero(NSNumber(value: 3.5)))
+        XCTAssertNil(Avisos.numero([3]))
     }
 
     func testThePermissionAsTheWebAppReadsIt() {
