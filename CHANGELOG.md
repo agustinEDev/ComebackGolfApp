@@ -8,6 +8,9 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 
 ### Changed
 
+- **Dependabot no longer proposes Gradle 9** (major updates of the wrapper are ignored, like
+  those of the Android Gradle Plugin): Gradle 9.6+ needs AGP 9, which arrives with a Capacitor
+  upgrade.
 - **December dependency updates:** ESLint 10.16.0 with `@eslint/js` 10.0.1 (flat config
   unchanged, no new findings), `minimatch` 11.0.10, `com.google.gms:google-services` 4.6.0,
   `mockito-core` 5.25.0 and `github/codeql-action/upload-sarif` 4.39.5 (pinned by SHA). The

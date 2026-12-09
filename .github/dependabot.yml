@@ -46,6 +46,10 @@ updates:
       # versions arrive with a Capacitor upgrade, not on their own
       - dependency-name: 'com.android.tools.build:gradle'
         update-types: ['version-update:semver-major']
+      # Gradle 9.6+ removed an internal API that AGP 8.13 (Capacitor 8's) needs: the wrapper's
+      # major version waits for AGP 9, together with the Capacitor upgrade (#20, 9 Dec 2026)
+      - dependency-name: 'gradle-wrapper'
+        update-types: ['version-update:semver-major']
     labels: [dependencies]
 
   # The licence checker of the CI, outside the app tree. Not its major version: the 5
