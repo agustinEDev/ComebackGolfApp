@@ -6,11 +6,6 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 
 ## [Unreleased]
 
-### Fixed
-
-- **`scripts/firmar-aab.sh` refused the right upload password** when it had leading or trailing
-  spaces: plain `read` stripped them. Both prompts now read with `IFS=`.
-
 ### Changed
 
 - **December dependency updates:** ESLint 10.16.0 with `@eslint/js` 10.0.1 (flat config
@@ -20,6 +15,12 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
   Capacitor 8 uses) needs, so it waits for AGP 9.
 - **`enableUnitTestCoverage = true`** in `android/app/build.gradle`: the space-assignment
   syntax is deprecated (removed in Gradle 10) and was the build's only deprecation warning.
+- **`.nvmrc` asks for Node 22.13** (it said 22): ESLint 10 needs `^22.13.0` on the 22 line.
+
+### Fixed
+
+- **`scripts/firmar-aab.sh` refused the right upload password** when it had leading or trailing
+  spaces: plain `read` stripped them. Both prompts now read with `IFS=`.
 
 ## [1.2.0] - 2026-12-09
 
