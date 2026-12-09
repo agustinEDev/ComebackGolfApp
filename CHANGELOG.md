@@ -11,6 +11,16 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 - **`scripts/firmar-aab.sh` refused the right upload password** when it had leading or trailing
   spaces: plain `read` stripped them. Both prompts now read with `IFS=`.
 
+### Changed
+
+- **December dependency updates:** ESLint 10.16.0 with `@eslint/js` 10.0.1 (flat config
+  unchanged, no new findings), `minimatch` 11.0.10, `com.google.gms:google-services` 4.6.0,
+  `mockito-core` 5.25.0 and `github/codeql-action/upload-sarif` 4.39.5 (pinned by SHA). The
+  Gradle wrapper stays on 8.14.4: Gradle 9.6+ removed an internal API that AGP 8.13 (the one
+  Capacitor 8 uses) needs, so it waits for AGP 9.
+- **`enableUnitTestCoverage = true`** in `android/app/build.gradle`: the space-assignment
+  syntax is deprecated (removed in Gradle 10) and was the build's only deprecation warning.
+
 ## [1.2.0] - 2026-12-09
 
 iOS 1.2 (build 3) and Android 1.2 (`versionCode` 3): push notifications. Needs the API with
