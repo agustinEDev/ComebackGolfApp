@@ -9,7 +9,7 @@ phone checks below pass)
 The API sends push notifications to the store apps and keeps a number for the app icon.
 The web app, inside the app, asks for the permission, hands the token to the API, keeps
 the number current and opens the screen of a tapped notification. It needs the system
-side of each: the plugin `AvisosDelMovil`, iOS 1.1 (build 2) and Android 1.2 (code 3).
+side of each: the plugin `AvisosDelMovil`, iOS 1.2 (build 3) and Android 1.2 (code 3).
 
 ## The contract (web ADR-018)
 
