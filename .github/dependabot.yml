@@ -22,6 +22,11 @@ updates:
       capacitor:
         patterns:
           - '@capacitor/*'
+    ignore:
+      # Capacitor 9 is a migration project, not a bump: Node 24, AGP 9 with Gradle 9.8,
+      # minSdk 26 and the SwiftUI entry point on iOS (#33)
+      - dependency-name: '@capacitor/*'
+        update-types: ['version-update:semver-major']
     labels: [dependencies]
 
   - package-ecosystem: gradle

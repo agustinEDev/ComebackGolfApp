@@ -8,6 +8,11 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 
 ### Changed
 
+- **Second round of December dependency updates:** `actions/setup-node` 7.2.0 (pinned by SHA),
+  `globals` 17.15.0 and the Gradle wrapper 8.14.8 (its JAR and the official checksum of the
+  distribution, also in the configuration test).
+- **Dependabot no longer proposes Capacitor majors:** Capacitor 9 is a migration of its own
+  (Node 24, AGP 9 with Gradle 9.8, `minSdk` 26, the SwiftUI entry point on iOS), tracked in #33.
 - **Dependabot no longer proposes Gradle 9** (major updates of the wrapper are ignored, like
   those of the Android Gradle Plugin): Gradle 9.6+ needs AGP 9, which arrives with a Capacitor
   upgrade.
