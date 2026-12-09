@@ -199,7 +199,7 @@ test('the adaptive icon has a full-bleed Acid Lime background', () => {
   );
 });
 
-test('the build tooling keeps its fixed versions and Gradle 8.14.4', () => {
+test('the build tooling keeps its fixed versions and Gradle 8.14.8', () => {
   // Every project resolves the tooling through this rule (Dependabot advisories)
   assert.match(
     lee('android/settings.gradle'),
@@ -209,11 +209,11 @@ test('the build tooling keeps its fixed versions and Gradle 8.14.4', () => {
   assert.match(regla, /gradle\.beforeProject/);
   assert.match(regla, /buildscript\.configurations\.configureEach/);
   const wrapper = lee('android/gradle/wrapper/gradle-wrapper.properties');
-  assert.match(wrapper, /gradle-8\.14\.4-all\.zip/);
-  // The official checksum of gradle-8.14.4-all.zip (services.gradle.org)
+  assert.match(wrapper, /gradle-8\.14\.8-all\.zip/);
+  // The official checksum of gradle-8.14.8-all.zip (services.gradle.org)
   assert.match(
     wrapper,
-    /^distributionSha256Sum=e571f9dc2cafeabaf6319756838042bb27c3c1aad307d41c1400cb12dec7b9e0$/m,
+    /^distributionSha256Sum=34b008b7b744e4d12468e97ba03c572d0cd786fd0334e61e0171ea3d1a566b73$/m,
   );
   assert.match(regla, /tasks\.register\('comprobarVersionesCorregidas'/);
   assert.match(
