@@ -6,8 +6,12 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 
 ## [Unreleased]
 
-iOS 1.1 (build 2) and Android 1.2 (`versionCode` 3): push notifications. Needs the API with
-ADR-063 and ADR-064 and the web app with ADR-018 in production first.
+## [1.2.0] - 2026-12-09
+
+iOS 1.2 (build 3) and Android 1.2 (`versionCode` 3): push notifications. Needs the API with
+ADR-063 and ADR-064 and the web app with ADR-018 in production first. The first release
+merged into `main` and tagged: it also carries everything under 1.1.0, which reached the
+stores without a tag. iOS and Android ship as 1.2, matching the repository version.
 
 ### Added
 
