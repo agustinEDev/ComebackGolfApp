@@ -1,0 +1,156 @@
+apply plugin: 'com.android.application'
+apply plugin: 'jacoco'
+
+// The release bundle is signed with the upload key (Play App Signing keeps the
+// app key). Nothing of it lives in the repository: scripts/firmar-aab.sh passes
+// the path, the alias and both passwords to this one Gradle process. With none of
+// them (the CI) the release builds unsigned; with only some, a release task stops.
+def valoresDeFirma = [
+    'CG_UPLOAD_KEYSTORE',
+    'CG_UPLOAD_STORE_PASSWORD',
+    'CG_UPLOAD_KEY_ALIAS',
+    'CG_UPLOAD_KEY_PASSWORD',
+].collectEntries { [(it): System.getenv(it)] }
+def firmaCompleta = valoresDeFirma.values().every { it }
+def firmaAMedias = !firmaCompleta && valoresDeFirma.values().any { it }
+// Only a release task fails: a stray variable in a shell must not break debug builds
+gradle.taskGraph.whenReady { grafo ->
+    if (firmaAMedias && grafo.allTasks.any { it.name.contains('Release') }) {
+        def faltan = valoresDeFirma.findAll { !it.value }.keySet().join(', ')
+        throw new GradleException("Release signing needs every value; missing: ${faltan}")
+    }
+}
+
+android {
+    namespace = "com.comebackgolf.app"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.comebackgolf.app"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 3
+        versionName "1.2"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        release {
+            if (firmaCompleta) {
+                storeFile file(System.getenv('CG_UPLOAD_KEYSTORE'))
+                storePassword System.getenv('CG_UPLOAD_STORE_PASSWORD')
+                keyAlias System.getenv('CG_UPLOAD_KEY_ALIAS')
+                keyPassword System.getenv('CG_UPLOAD_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            // JaCoCo coverage of the Robolectric unit tests
+            enableUnitTestCoverage true
+        }
+        release {
+            if (firmaCompleta) {
+                signingConfig = signingConfigs.release
+            }
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+    testOptions {
+        unitTests {
+            // Robolectric needs the merged resources, assets and manifest
+            includeAndroidResources = true
+            all {
+                jacoco {
+                    includeNoLocationClasses = true
+                    excludes = ['jdk.internal.*']
+                }
+            }
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    // Custom Tabs, for Google's sign-in page (GoogleEnPestanaPlugin)
+    implementation "androidx.browser:browser:$androidxBrowserVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    // Push notifications: Firebase Cloud Messaging and nothing else of Firebase (no
+    // Analytics), at the versions of a pinned BoM
+    implementation platform("com.google.firebase:firebase-bom:$firebaseBomVersion")
+    implementation "com.google.firebase:firebase-messaging"
+    testImplementation "junit:junit:$junitVersion"
+    testImplementation "org.robolectric:robolectric:4.18.1"
+    testImplementation "org.mockito:mockito-core:5.24.0"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+// Coverage of the app's own code: the classes Android generates are left out
+def coberturaDeLaApp = [
+    classDirectories: fileTree(dir: layout.buildDirectory.dir('intermediates/javac/debug/compileDebugJavaWithJavac/classes'),
+        includes: ['com/comebackgolf/app/**'],
+        excludes: ['**/R.class', '**/R$*.class', '**/BuildConfig.class']),
+    executionData: fileTree(dir: layout.buildDirectory, includes: ['outputs/unit_test_code_coverage/debugUnitTest/*.exec']),
+]
+
+tasks.register('jacocoTestReport', JacocoReport) {
+    dependsOn 'testDebugUnitTest'
+    classDirectories.setFrom(coberturaDeLaApp.classDirectories)
+    sourceDirectories.setFrom(files('src/main/java'))
+    executionData.setFrom(coberturaDeLaApp.executionData)
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
+
+// The same kind of gate as the web app's coverage thresholds
+tasks.register('jacocoTestCoverageVerification', JacocoCoverageVerification) {
+    dependsOn 'jacocoTestReport'
+    classDirectories.setFrom(coberturaDeLaApp.classDirectories)
+    sourceDirectories.setFrom(files('src/main/java'))
+    executionData.setFrom(coberturaDeLaApp.executionData)
+    violationRules {
+        rule {
+            limit {
+                counter = 'LINE'
+                minimum = 0.90
+            }
+            limit {
+                counter = 'BRANCH'
+                minimum = 0.90
+            }
+        }
+    }
+}
+
+// Firebase's configuration (android/app/google-services.json, never committed) is
+// only read when the file is there: without it debug builds and the tests work all the
+// same, with no push (AvisosDelMovil answers «denegado»). A release APK or bundle stops
+// without it, so one with no push never reaches the store; only the CI, which never
+// has the file, builds its unsigned release with -PsinFirebase=true (exactly `true`)
+gradle.taskGraph.whenReady { grafo ->
+    def deLaTienda = grafo.allTasks.any { it.name ==~ /(assemble|bundle|package)Release(Bundle)?/ }
+    if (deLaTienda && !file('google-services.json').exists() && project.findProperty('sinFirebase') != 'true') {
+        throw new GradleException('A release needs android/app/google-services.json (push notifications): see docs/push-notifications.md')
+    }
+}
+if (file('google-services.json').exists()) {
+    apply plugin: 'com.google.gms.google-services'
+} else {
+    logger.lifecycle('google-services.json not found: the app is built without push notifications')
+}

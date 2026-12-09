@@ -1,0 +1,106 @@
+<!doctype html>
+<!-- Shown by Capacitor (server.errorPath) when the web app cannot be loaded: the
+     very first launch without a connection, before the service worker has stored
+     anything, or an error of the server or of Cloudflare (a 5xx, a block). Hence the
+     neutral text. It has no access to Capacitor plugins. -->
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <title>Comeback Golf</title>
+    <style>
+      /* Brand colours written by hand: this page cannot load the app's stylesheet.
+         Off White, Deep Forest and Acid Lime, as in the web's offline page */
+      :root {
+        --fondo: #f8f7f2;
+        --texto: #222d24;
+        --texto-suave: #545b52;
+        --lima: #ddf478;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --fondo: #222d24;
+          --texto: #f8f7f2;
+          --texto-suave: #c9cfc4;
+        }
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        background: var(--fondo);
+        color: var(--texto);
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem 1rem;
+        text-align: center;
+      }
+      .icon {
+        font-size: 4rem;
+        margin-bottom: 1.5rem;
+      }
+      h1 {
+        font-size: 1.5rem;
+        font-weight: 800;
+        margin-bottom: 0.75rem;
+      }
+      p {
+        color: var(--texto-suave);
+        font-size: 1rem;
+        line-height: 1.6;
+        max-width: 320px;
+      }
+      button {
+        margin-top: 2rem;
+        padding: 0.75rem 1.5rem;
+        background: var(--lima);
+        color: #222d24;
+        border: none;
+        border-radius: 1.625rem;
+        font-size: 1rem;
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="icon" aria-hidden="true">⛳</div>
+    <h1 id="titulo">No se ha podido cargar Comeback Golf</h1>
+    <p id="texto">
+      Comprueba tu conexión a internet e inténtalo de nuevo en unos segundos.
+    </p>
+    <button id="reintentar" type="button">Reintentar</button>
+    <script>
+      if (!navigator.language.toLowerCase().startsWith('es')) {
+        document.documentElement.lang = 'en';
+        document.getElementById('titulo').textContent =
+          'Comeback Golf could not load';
+        document.getElementById('texto').textContent =
+          'Check your internet connection and try again in a few seconds.';
+        document.getElementById('reintentar').textContent = 'Try again';
+      }
+      document
+        .getElementById('reintentar')
+        .addEventListener('click', function () {
+          // Capacitor shows this page after the load that failed, which stays in the
+          // history: going back retries exactly that page without stacking entries.
+          // With no history, the start of the app, replacing this page
+          if (window.history.length > 1) {
+            window.history.back();
+          } else {
+            window.location.replace('https://www.comebackgolf.com/start');
+          }
+        });
+    </script>
+  </body>
+</html>

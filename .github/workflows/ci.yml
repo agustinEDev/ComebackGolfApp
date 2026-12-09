@@ -1,0 +1,551 @@
+name: CI
+
+# The same gates as the web and API repositories, adapted to a Capacitor app.
+#
+# Until the app code arrives, the jobs that need it end green saying why. The guard
+# is strict: a package.json without its lockfile, or an android/ folder without its
+# Gradle wrapper, FAILS instead of skipping, so deleting a lockfile cannot turn the
+# gates off (.github/scripts/hay_codigo.sh).
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  schedule:
+    # Weekly, for advisories published after the last push
+    - cron: '0 6 * * 1'
+
+# Every job only reads the repository unless it says otherwise
+permissions:
+  contents: read
+
+concurrency:
+  # A newer push to a PR replaces its running check. Each push to a branch has its own
+  # group (its SHA): none is cancelled or replaced while queued, so every push checks
+  # the signatures and secrets of its own range of commits
+  group: ci-${{ github.event_name }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NPM_VERSION: '11.17.0'
+
+jobs:
+  signed-commits:
+    name: 🔏 Signed commits
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # the list of commits of the PR
+    steps:
+      - name: Checkout the script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Verify every commit is signed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          case "$EVENT" in
+            pull_request) bash .github/scripts/verify-signed-commits.sh pr "$PR_NUMBER" ;;
+            push) bash .github/scripts/verify-signed-commits.sh range "$BEFORE" "$AFTER" ;;
+            schedule) echo "The weekly scan brings no new commits: nothing to verify" ;;
+            *) echo "::error::Event '$EVENT' has no signature check defined"; exit 2 ;;
+          esac
+
+  secrets:
+    name: 🔐 Secret Scanning
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The signing key of the app, or the Play service account key, must never reach
+      # the repository: whoever has them can publish updates as Comeback Golf. The whole
+      # history is checked: a binary keystore deleted later is still published
+      - name: No signing material in the repository or its history
+        run: python3 .github/scripts/sin_material_de_firma.py
+
+      - name: TruffleHog OSS
+        uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
+        with:
+          # The action runs a Docker image, `latest` by default: pinned by digest too.
+          # Dependabot bumps the SHA above, not this: test_cadena_de_suministro.py fails
+          # until both say the same version
+          version: 3.100.1@sha256:9c7a8325d43a4af2960d3f21d61a08981d8a1bf0542e007efa2e47097e386452
+          path: ./
+          extra_args: --only-verified
+
+      # TruffleHog only reports what it can verify; gitleaks catches generic secrets.
+      # First it proves the configuration finds something, then it scans the history
+      - name: Gitleaks (generic secrets)
+        if: ${{ !cancelled() }}
+        env:
+          GITLEAKS_VERSION: 8.24.3
+          GITLEAKS_SHA256: 9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP/gitleaks" gitleaks
+          export PATH="$RUNNER_TEMP/gitleaks:$PATH"
+          bash .github/scripts/gitleaks_self_test.sh
+          gitleaks git . --config .gitleaks.toml --no-banner --redact --exit-code 1
+
+  npm-audit:
+    name: 🔒 npm audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Is there code?
+        id: hay
+        run: bash .github/scripts/hay_codigo.sh
+
+      # Always: the licence tool is audited even before the app code exists
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install dependencies
+        if: steps.hay.outputs.js == 'true'
+        run: |
+          npm install -g "npm@${NPM_VERSION}"
+          npm ci --ignore-scripts
+
+      - name: Verify package-lock.json was not modified
+        if: steps.hay.outputs.js == 'true'
+        run: |
+          git diff --exit-code package-lock.json || {
+            echo "::error::npm ci modified package-lock.json. Run 'npm install' locally and commit it."
+            exit 1
+          }
+
+      # Critical and high block; moderate only warns. Exceptions, with their reason
+      # and expiry, in .github/npm-audit-excepciones.json
+      - name: Run npm audit
+        if: steps.hay.outputs.js == 'true'
+        run: |
+          npm audit --json > audit-report.json || true
+          set +e
+          python3 .github/scripts/npm_audit_excepciones.py audit-report.json .github/npm-audit-excepciones.json
+          bash .github/scripts/npm-audit-gate.sh audit-report.json
+          PUERTA=$?
+          set -e
+          if [ "$PUERTA" -ne 0 ]; then
+            [ "$PUERTA" -eq 1 ] && { npm audit --audit-level=moderate || true; }
+            exit "$PUERTA"
+          fi
+
+      # The licence checker runs in the CI too: its own tree goes through the same gate
+      - name: Run npm audit on the licence tool
+        if: ${{ !cancelled() }}
+        run: |
+          npm install -g "npm@${NPM_VERSION}"
+          npm ci --prefix .github/license-tool --ignore-scripts --no-audit --no-fund
+          (cd .github/license-tool && npm audit --json > ../../audit-license-tool.json || true)
+          python3 .github/scripts/npm_audit_excepciones.py audit-license-tool.json .github/npm-audit-excepciones.json
+          bash .github/scripts/npm-audit-gate.sh audit-license-tool.json
+
+      - name: Upload the audit report
+        if: always() && steps.hay.outputs.js == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-audit-report
+          path: audit-report.json
+          retention-days: 30
+
+  licenses:
+    name: 📜 License Compliance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The CI scripts and the supply-chain guards have their own tests: they always run
+      - name: Test the CI scripts
+        run: python3 -m unittest discover -s .github/scripts -p "test_*.py"
+
+      - name: Is there code?
+        id: hay
+        run: bash .github/scripts/hay_codigo.sh
+
+      - name: Set up Node
+        if: steps.hay.outputs.js == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # The allow-list is the one of Dependency Review: .github/dependency-review-config.yml
+      - name: Check licenses
+        if: steps.hay.outputs.js == 'true'
+        run: |
+          npm install -g "npm@${NPM_VERSION}"
+          npm ci --ignore-scripts
+          npm ci --prefix .github/license-tool --ignore-scripts --no-audit --no-fund
+          .github/license-tool/node_modules/.bin/license-checker-rseidelsohn --start . --json --out licenses.json
+          python3 .github/scripts/license_gate.py licenses.json .github/dependency-review-config.yml
+
+      - name: Upload the licence report
+        if: always() && steps.hay.outputs.js == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: license-report
+          path: licenses.json
+          retention-days: 30
+
+  dependency-review:
+    name: 🔎 Dependency Review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Fails if the PR adds a dependency with a known vulnerability or a licence
+      # outside the allow-list. Gradle dependencies are seen through the dependency
+      # graph that the gradle-dependencies job submits on every push
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+          config-file: ./.github/dependency-review-config.yml
+
+  gradle-dependencies:
+    name: 🐘 Gradle dependency graph
+    # On pushes only: it writes the graph of the branch, which PRs compare against
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # the dependency submission API
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Is there code?
+        id: hay
+        run: bash .github/scripts/hay_codigo.sh
+
+      - name: Set up Node
+        if: steps.hay.outputs.android == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Set up Java
+        if: steps.hay.outputs.android == 'true'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # The Android project includes Capacitor from node_modules
+      - name: Install dependencies
+        if: steps.hay.outputs.android == 'true'
+        run: |
+          npm install -g "npm@${NPM_VERSION}"
+          npm ci --ignore-scripts
+          npx --no-install cap sync android
+
+      # Dependabot alerts and Dependency Review for androidx, AGP and the rest
+      - name: Submit the Gradle dependency graph
+        if: steps.hay.outputs.android == 'true'
+        uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          build-root-directory: android
+
+  outdated:
+    name: 📦 Outdated deps
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Is there code?
+        id: hay
+        run: bash .github/scripts/hay_codigo.sh
+
+      - name: Set up Node
+        if: steps.hay.outputs.js == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # Informational, as in the web repository: Dependabot proposes the upgrades
+      - name: List outdated packages
+        if: steps.hay.outputs.js == 'true'
+        run: |
+          npm install -g "npm@${NPM_VERSION}"
+          npm ci --ignore-scripts
+          npm outdated --json > outdated.json || true
+          npm outdated || true
+
+      - name: Upload the outdated report
+        if: always() && steps.hay.outputs.js == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: outdated-dependencies
+          path: outdated.json
+          retention-days: 30
+
+  semgrep:
+    name: 🛡️ OWASP (Semgrep)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write # upload of the SARIF to the Security tab
+    env:
+      SEMGREP_VERSION: '1.178.0'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install Semgrep
+        run: pip install "semgrep==${SEMGREP_VERSION}"
+
+      # OWASP Top 10 (exported Android components among them), Java, JavaScript and
+      # MobSF's Java/Kotlin mobile rules (WebView, crypto, storage, logging). Backups
+      # and cleartext are checked on the release manifest by the build job. Any
+      # finding blocks
+      - name: Scan
+        run: |
+          semgrep scan \
+            --config p/owasp-top-ten --config p/java --config p/javascript --config p/mobsfscan \
+            --metrics off --error \
+            --sarif-output=semgrep.sarif \
+            .
+
+      - name: Upload results to the Security tab
+        if: always() && hashFiles('semgrep.sarif') != ''
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+
+  lint:
+    name: 🔍 Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Is there code?
+        id: hay
+        run: bash .github/scripts/hay_codigo.sh
+
+      - name: Set up Node
+        if: steps.hay.outputs.js == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.hay.outputs.js == 'true'
+        run: |
+          npm install -g "npm@${NPM_VERSION}"
+          npm ci --ignore-scripts
+
+      - name: Check formatting (Prettier)
+        if: steps.hay.outputs.js == 'true'
+        run: npm run format:check
+
+      # ESLint runs even if Prettier fails: one problem does not hide another
+      - name: ESLint
+        if: ${{ !cancelled() && steps.hay.outputs.js == 'true' }}
+        run: npm run lint
+
+      - name: Set up Java
+        if: ${{ !cancelled() && steps.hay.outputs.android == 'true' }}
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # setup-gradle validates the wrapper jar before anything runs it
+      - name: Set up Gradle
+        if: ${{ !cancelled() && steps.hay.outputs.android == 'true' }}
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Android lint
+        if: ${{ !cancelled() && steps.hay.outputs.android == 'true' }}
+        run: |
+          npx --no-install cap sync android
+          cd android && ./gradlew lintDebug lintRelease --no-daemon --console=plain
+
+  tests:
+    name: 🧪 Tests + coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Is there code?
+        id: hay
+        run: bash .github/scripts/hay_codigo.sh
+
+      - name: Set up Node
+        if: steps.hay.outputs.js == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # The invariants of capacitor.config.json, the Android manifest and the iOS
+      # project (Info.plist, entitlements, plugins, icon), Capacitor iOS included
+      - name: Configuration tests
+        if: steps.hay.outputs.js == 'true'
+        run: |
+          npm install -g "npm@${NPM_VERSION}"
+          npm ci --ignore-scripts
+          npm test
+
+      # The native tests run even if the configuration tests fail: one problem does not
+      # hide another
+      - name: Set up Java
+        if: ${{ !cancelled() && steps.hay.outputs.android == 'true' }}
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        if: ${{ !cancelled() && steps.hay.outputs.android == 'true' }}
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      # Robolectric unit tests of the native code, with a JaCoCo coverage threshold,
+      # and the check that every build tooling library resolves to its fixed version
+      # (android/versiones-corregidas.gradle).
+      # JaCoCo skips its tasks when there is no execution data, which would pass
+      # without measuring anything: the data file must exist
+      - name: Android unit tests and coverage
+        if: ${{ !cancelled() && steps.hay.outputs.android == 'true' }}
+        run: |
+          npx --no-install cap sync android
+          cd android && ./gradlew testDebugUnitTest jacocoTestCoverageVerification comprobarVersionesCorregidas --no-daemon --console=plain
+          ls app/build/outputs/unit_test_code_coverage/debugUnitTest/*.exec >/dev/null 2>&1 || {
+            echo "::error::No coverage data: the unit tests did not run"; exit 1
+          }
+          test -f app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml || {
+            echo "::error::No JaCoCo report"; exit 1
+          }
+
+      - name: Upload the test and coverage reports
+        if: always() && steps.hay.outputs.android == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-test-reports
+          path: |
+            android/app/build/reports/tests/
+            android/app/build/reports/jacoco/
+          retention-days: 30
+
+  build:
+    name: 🏗️ Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Is there code?
+        id: hay
+        run: bash .github/scripts/hay_codigo.sh
+
+      - name: Set up Node
+        if: steps.hay.outputs.android == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Set up Java
+        if: steps.hay.outputs.android == 'true'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        if: steps.hay.outputs.android == 'true'
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      # The release variant too: it is the one that reaches the store (unsigned here).
+      # The CI never has Firebase's google-services.json: the sinFirebase property lets it
+      # build without push, which a release for the stores never may
+      - name: Build the debug and release APKs
+        if: steps.hay.outputs.android == 'true'
+        run: |
+          npm install -g "npm@${NPM_VERSION}"
+          npm ci --ignore-scripts
+          npx --no-install cap sync android
+          cd android && ./gradlew assembleDebug assembleRelease -PsinFirebase=true --no-daemon --console=plain
+
+      # Lint only warns about these: a release that can be debugged, that allows
+      # cleartext traffic, or whose data (the session cookies) leaves the device in a
+      # backup must not be built. The final merged manifest, at its fixed path
+      - name: Check the release manifest
+        if: steps.hay.outputs.android == 'true'
+        run: |
+          MANIFEST=android/app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml
+          test -f "$MANIFEST" || { echo "::error::Merged release manifest not found at $MANIFEST"; exit 1; }
+          if grep -q 'android:debuggable="true"' "$MANIFEST"; then
+            echo "::error::The release build is debuggable"; exit 1
+          fi
+          if grep -q 'android:usesCleartextTraffic="true"' "$MANIFEST"; then
+            echo "::error::The release build allows cleartext traffic"; exit 1
+          fi
+          # A network security config can open cleartext too
+          if grep -rqs 'cleartextTrafficPermitted="true"' android/app/src/main/res/xml/; then
+            echo "::error::A network security config permits cleartext traffic"; exit 1
+          fi
+          grep -q 'android:allowBackup="false"' "$MANIFEST" || { echo "::error::allowBackup is not false"; exit 1; }
+          grep -q 'android:dataExtractionRules="@xml/data_extraction_rules"' "$MANIFEST" || { echo "::error::dataExtractionRules missing"; exit 1; }

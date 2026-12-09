@@ -1,0 +1,8 @@
+# The native projects and generated files have their own tools
+android/
+ios/
+assets/
+node_modules/
+package-lock.json
+.github/license-tool/package-lock.json
+CHANGELOG.md

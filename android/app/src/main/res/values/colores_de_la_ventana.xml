@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The brand background of the light theme (cbg-off-white in the web app) -->
+    <color name="fondo_de_la_ventana">#F8F7F2</color>
+</resources>

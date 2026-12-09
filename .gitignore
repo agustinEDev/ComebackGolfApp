@@ -30,3 +30,14 @@ xcuserdata/
 # Local environment
 .env
 .env.*
+
+# Python bytecode (the CI scripts tests)
+__pycache__/
+
+# Play upload key export and PEM keys
+*.pepk
+*.pem
+
+# Firebase configuration of the Android app: never in the repository
+google-services.json
+GoogleService-Info.plist

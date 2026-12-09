@@ -1,0 +1,27 @@
+# Licences allowed in the dependencies: the same list as the web and API
+# repositories (no GPL, AGPL or LGPL-3.0). Read by Dependency Review in every PR and
+# by .github/scripts/license_gate.py over the installed tree. A package with another
+# licence is added below as an exception, with its reason.
+allow-licenses:
+  - MIT
+  - MIT-0
+  - Apache-2.0
+  - BSD-2-Clause
+  - BSD-3-Clause
+  - 0BSD
+  - ISC
+  - BlueOak-1.0.0
+  - MPL-2.0
+  - Python-2.0
+  - CC-BY-4.0
+  - CC0-1.0
+  - Unlicense
+  - Zlib
+
+allow-dependencies-licenses:
+  # AGPL-3.0: the action that looks for secrets in the CI. It runs on the runner and
+  # is not distributed with the app, so its copyleft does not reach this code.
+  - pkg:githubactions/trufflesecurity/trufflehog
+  # UNLICENSED: this app itself (all rights reserved). license-checker includes the
+  # root package in its report.
+  - pkg:npm/comebackgolf-app

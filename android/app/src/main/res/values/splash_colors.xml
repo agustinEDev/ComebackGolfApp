@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Background of the system launch screen (Android 12+): Off White, as the web app -->
+    <color name="splash_background">#F8F7F2</color>
+</resources>

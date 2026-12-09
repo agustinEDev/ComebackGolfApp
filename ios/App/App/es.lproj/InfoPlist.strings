@@ -1,0 +1,3 @@
+/* Por qué pide la app cada permiso, en español */
+"NSCameraUsageDescription" = "Comeback Golf usa la cámara solo cuando eliges hacer una foto para tu perfil.";
+"NSLocationWhenInUseUsageDescription" = "Comeback Golf usa tu ubicación mientras juegas para mostrarte el mapa del hoyo y la distancia al green.";

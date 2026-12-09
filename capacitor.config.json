@@ -1,0 +1,29 @@
+{
+  "appId": "com.comebackgolf.app",
+  "appName": "Comeback Golf",
+  "webDir": "www",
+  "server": {
+    "url": "https://www.comebackgolf.com",
+    "appStartPath": "/start",
+    "errorPath": "error.html"
+  },
+  "appendUserAgent": "ComebackGolfApp",
+  "backgroundColor": "#f8f7f2",
+  "android": {
+    "allowMixedContent": false,
+    "loggingBehavior": "none"
+  },
+  "ios": {
+    "limitsNavigationsToAppBoundDomains": true,
+    "loggingBehavior": "none",
+    "handleApplicationNotifications": false
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": false
+    },
+    "CapacitorCookies": {
+      "enabled": false
+    }
+  }
+}

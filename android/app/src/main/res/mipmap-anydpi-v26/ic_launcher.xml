@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The background is a full-bleed colour (Acid Lime): an inset bitmap left a
+     transparent ring on launchers that move or enlarge the layers. Only the stamp is
+     inset, to the safe zone. capacitor-assets rewrites this file: keep the colour. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground>
+        <inset android:drawable="@mipmap/ic_launcher_foreground" android:inset="16.7%" />
+    </foreground>
+</adaptive-icon>
