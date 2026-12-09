@@ -6,6 +6,11 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 
 ## [Unreleased]
 
+### Fixed
+
+- **`scripts/firmar-aab.sh` refused the right upload password** when it had leading or trailing
+  spaces: plain `read` stripped them. Both prompts now read with `IFS=`.
+
 ## [1.2.0] - 2026-12-09
 
 iOS 1.2 (build 3) and Android 1.2 (`versionCode` 3): push notifications. Needs the API with

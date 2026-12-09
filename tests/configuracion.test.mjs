@@ -639,6 +639,9 @@ test('the signing script reads the password without echo and keeps it in memory'
   // The key password is asked too (blank: the store one), and keytool takes the
   // store one from the environment, not from its arguments
   assert.equal((script.match(/read -r -s/g) ?? []).length, 2);
+  // IFS= keeps a password's leading and trailing spaces (9 Dec 2026: plain `read`
+  // stripped them and the right password was refused)
+  assert.equal((script.match(/IFS= read -r -s/g) ?? []).length, 2);
   assert.match(script, /-storepass:env/);
   // A relative keystore path is made absolute: Gradle resolves it elsewhere
   assert.match(script, /almacen="\$\(cd "\$\(dirname "\$almacen"\)" && pwd\)/);

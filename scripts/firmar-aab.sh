@@ -28,11 +28,12 @@ if [[ ! -x "$keytool" || ! -x "$jarsigner" ]]; then
   exit 1
 fi
 
-read -r -s -p "Upload keystore password: " clave
+# IFS= keeps leading and trailing spaces: a password may have them
+IFS= read -r -s -p "Upload keystore password: " clave
 echo
 # A PKCS12 keystore (keytool's default) has one password for both; an old JKS
 # one may have another for the key
-read -r -s -p "Key password (Enter if it is the same): " clave_de_la_clave
+IFS= read -r -s -p "Key password (Enter if it is the same): " clave_de_la_clave
 echo
 if [[ -z "$clave" ]]; then
   echo "Empty password" >&2
