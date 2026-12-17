@@ -2229,3 +2229,48 @@ test(
     assert.ok(plazo * 1000 < espera);
   },
 );
+
+// R8 in the release build (app 1.3): Google Play asks for it above 10 MB of DEX (from
+// 15 Feb 2027), and the app was at 10.1 MB
+
+test('release: R8 shrinks the code and the resources, with the optimizing defaults', () => {
+  // The build types, not the signing configs (which also have a `release`)
+  const gradle = lee('android/app/build.gradle').split('buildTypes {')[1];
+  const release = gradle.match(/\n {8}release \{([\s\S]*?)\n {8}\}/)[1];
+  assert.match(release, /\n\s*minifyEnabled true\n/);
+  assert.match(release, /\n\s*shrinkResources true\n/);
+  assert.match(
+    release,
+    /proguardFiles getDefaultProguardFile\('proguard-android-optimize\.txt'\), 'proguard-rules\.pro'/,
+  );
+  // Debug stays as it is: the tests and the debugger see the real names
+  const debug = gradle.match(/\n {8}debug \{([\s\S]*?)\n {8}\}/)[1];
+  assert.doesNotMatch(debug, /minifyEnabled true/);
+});
+
+test('release: the keep rules for what is reached by reflection or from JavaScript', () => {
+  const reglas = lee('android/app/proguard-rules.pro')
+    .split('\n')
+    .filter((l) => !l.trim().startsWith('#'))
+    .join('\n');
+  // Readable crash reports in Play Console with mapping.txt
+  assert.match(reglas, /-keepattributes SourceFile,LineNumberTable/);
+  assert.match(reglas, /-renamesourcefileattribute SourceFile/);
+  // Capacitor reads @CapacitorPlugin and @PluginMethod at run time
+  assert.match(
+    reglas,
+    /-keepattributes \*Annotation\*,Signature,InnerClasses,EnclosingMethod/,
+  );
+  // Our plugins, by package: their names and every method the bridge may call
+  assert.match(
+    reglas,
+    /-keep @com\.getcapacitor\.annotation\.CapacitorPlugin class com\.comebackgolf\.app\.\*\* \{ \*; \}/,
+  );
+  // The bridge's JavaScript interface
+  assert.match(
+    reglas,
+    /-keepclassmembers class \* \{\s*@android\.webkit\.JavascriptInterface <methods>;\s*\}/,
+  );
+  // mapping.txt never in the repository
+  assert.match(lee('.gitignore'), /^mapping\.txt$/m);
+});

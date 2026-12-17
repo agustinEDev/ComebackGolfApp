@@ -55,8 +55,13 @@ android {
             if (firmaCompleta) {
                 signingConfig = signingConfigs.release
             }
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // R8 (app 1.3): Google Play asks for it above 10 MB of DEX, and the app was
+            // at 10.1 MB. The rules of the libraries come with them (Capacitor, Firebase,
+            // AndroidX); ours, in proguard-rules.pro. Keep each build's mapping.txt
+            // (app/build/outputs/mapping/release/) with its bundle: see README
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
     testOptions {

@@ -42,6 +42,13 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 
 ### Changed
 
+- **R8 in the Android release build**: code and resource shrinking with the optimizing
+  defaults and the app's own keep rules (our plugins by package, the annotations Capacitor
+  reads, the bridge's JavaScript interface, readable stack traces). The unsigned release APK
+  goes from 5.34 MB to 2.27 MB, and its DEX from 10.1 MB to 1.46 MB (Google Play asks for R8
+  above 10 MB). Each build's `mapping.txt` is kept with its bundle and uploaded to Play
+  Console, never committed.
+
 - **Second round of December dependency updates:** `actions/setup-node` 7.2.0 (pinned by SHA),
   `globals` 17.15.0 and the Gradle wrapper 8.14.8 (its JAR and the official checksum of the
   distribution, also in the configuration test).

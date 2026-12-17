@@ -322,6 +322,14 @@ The script keeps the password in memory, passes it only to the Gradle process th
 checks the bundle with `jarsigner` and compares its certificate with the upload key's.
 Raise `versionCode` before every upload: Play refuses one it has already seen.
 
+The release build runs **R8** (code and resource shrinking, `proguard-rules.pro` with the
+app's own keep rules): Google Play asks for it above 10 MB of DEX. Each build writes
+`android/app/build/outputs/mapping/release/mapping.txt`, which turns the obfuscated names of a
+crash back into ours. It never enters the repository: keep it next to its bundle (for
+example `ComebackGolf-android-<version>-<versionCode>-mapping.txt` beside the `.aab` on the
+Datos disk) and upload it to Play Console with the bundle (App bundle explorer → the version →
+Downloads → ReTrace mapping file).
+
 ## 🍎 iOS
 
 The iOS app is the same shell: Capacitor 8 with Swift Package Manager (no CocoaPods),
