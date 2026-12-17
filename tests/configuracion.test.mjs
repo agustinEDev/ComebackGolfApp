@@ -2062,11 +2062,11 @@ test('push: nothing of a token or a notification is logged', () => {
   }
 });
 
-test('push: the versions that bring it, iOS 1.2 (3) and Android 1.2 (3)', () => {
-  assert.deepEqual(ajustes('MARKETING_VERSION'), ['1.2', '1.2']);
-  assert.deepEqual(ajustes('CURRENT_PROJECT_VERSION'), ['3', '3']);
-  assert.match(GRADLE_APP, /versionCode 3\n/);
-  assert.match(GRADLE_APP, /versionName "1\.2"\n/);
+test('the version: iOS 1.3 (4) and Android 1.3 (4), links and the share sheet (push came in 1.2)', () => {
+  assert.deepEqual(ajustes('MARKETING_VERSION'), ['1.3', '1.3']);
+  assert.deepEqual(ajustes('CURRENT_PROJECT_VERSION'), ['4', '4']);
+  assert.match(GRADLE_APP, /versionCode 4\n/);
+  assert.match(GRADLE_APP, /versionName "1\.3"\n/);
 });
 
 // The native share sheet (app 1.3, web ADR-021): the plugin `CompartirDelMovil`, with the

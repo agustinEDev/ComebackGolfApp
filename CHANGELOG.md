@@ -6,6 +6,8 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-17
+
 ### Added
 
 - **Shares and invite links open in the app** (web ADR-021): `https://www.comebackgolf.com/c/…`
