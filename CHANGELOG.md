@@ -23,6 +23,23 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
   apple-app-site-association with `applinks`) and, for `app.comebackgolf.com`, its Worker
   deployed ([docs/app-links.md](docs/app-links.md)).
 
+- **The system share sheet with the image of a share** (web ADR-020): the plugin
+  `CompartirDelMovil`, `comparte({imagen?, mensaje, url})` → `{resultado}`, the contract of the
+  web's `compartirDelMovil.js`. Only the link of a share of the site, a message of up to 1000
+  characters and a PNG of up to 3 MB (base64 checked, PNG signature); anything else, or a
+  sheet already open, is `fallo` and the web offers the link. iOS: `UIActivityViewController`
+  (a popover anchored at the bottom on an iPad), the image in a folder of the caches removed
+  when the sheet closes, `compartido` or `cancelado`. Android: a chooser with `ACTION_SEND`,
+  the image through the FileProvider (`cache/compartir/`) readable only by the app picked;
+  Android cannot tell a cancelled share, so it answers `compartido` once the chooser opens;
+  each share writes a file of its own and only the last three stay in the cache, none past a
+  start (WhatsApp reads it when the message is sent). Both platforms check the same way (the
+  message limit in code points, the host in any case, strict base64), share the link rebuilt
+  from the site, write the image off the main thread and answer once: an extension cancelled
+  inside the iOS sheet leaves it open, and a view with no window, a chooser that cannot open
+  or a file that cannot be written is `fallo`, never a crash. An iOS sheet still open after 55 s is closed by the app (also an extension on top of it) and answers `cancelado`, before the web gives up at 60 s. `CompartirDelMovil` reaches the
+  iOS bridge (`PuertaDelPuente`).
+
 ### Changed
 
 - **Second round of December dependency updates:** `actions/setup-node` 7.2.0 (pinned by SHA),

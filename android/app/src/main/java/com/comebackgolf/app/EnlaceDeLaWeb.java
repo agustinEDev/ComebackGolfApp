@@ -47,15 +47,10 @@ final class EnlaceDeLaWeb {
             return null;
         }
         Uri enlace = intent.getData();
-        Uri sitio = VueltaAlSitio.sitioHttps(servidor);
-        if (enlace == null || sitio == null) {
-            return null;
-        }
         // Both authorities are the host alone, compared as written but for its case: no
-        // user and no port of any kind (`getPort` reads -1 for an empty, overflowing or
-        // unreadable one, so it is not trusted)
-        String host = sitio.getHost();
-        if (host == null || !host.equals(sitio.getEncodedAuthority())) {
+        // user and no port of any kind (VueltaAlSitio.hostSolo)
+        String host = VueltaAlSitio.hostSolo(servidor);
+        if (enlace == null || host == null) {
             return null;
         }
         String autoridad = enlace.getEncodedAuthority();

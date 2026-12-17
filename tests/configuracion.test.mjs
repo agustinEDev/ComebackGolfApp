@@ -114,9 +114,12 @@ test('the FileProvider only shares the cache and the camera photos', () => {
   const elementos = [
     ...rutas.matchAll(/<([a-z-]+-path)\b[^>]*\bpath="([^"]*)"/g),
   ].map((m) => `${m[1]} ${m[2]}`);
-  // The camera of the WebView's file picker writes to getExternalFilesDir(Pictures)
+  // The camera of the WebView's file picker writes to getExternalFilesDir(Pictures);
+  // the image of a share goes to a folder of the cache, named for its address
+  // (CompartirDelMovil)
   assert.deepEqual(elementos, [
     'cache-path .',
+    'cache-path compartir/',
     'external-files-path Pictures/',
   ]);
   assert.match(manifiesto, /<provider[\s\S]*?android:exported="false"/);
@@ -323,7 +326,7 @@ test('a link of a share or an invite link goes to the web app as a tapped route'
   const enlace = lee(`${PAQUETE}/EnlaceDeLaWeb.java`);
   // The site's own check, shared with the sign-in returns, and the web's token shapes;
   // the route rebuilt from what was checked
-  assert.match(enlace, /VueltaAlSitio\.sitioHttps\(servidor\)/);
+  assert.match(enlace, /VueltaAlSitio\.hostSolo\(servidor\)/);
   assert.ok(enlace.includes('FORMA_DEL_COMPARTIDO = "[A-Za-z0-9_-]{32}";'));
   assert.ok(
     enlace.includes(
@@ -662,7 +665,7 @@ test('the window background is the brand one of each system theme', () => {
   }
 });
 
-test('the system bars and the notifications plugins are the only ones of ours with methods', () => {
+test('the system bars, notifications and share plugins are the only ones of ours with methods', () => {
   const plugin = lee(`${PAQUETE}/BarrasDelSistemaPlugin.java`);
   assert.match(plugin, /@CapacitorPlugin\(name = "BarrasDelSistema"\)/);
   assert.deepEqual(metodos(plugin), ['ponTema']);
@@ -680,6 +683,7 @@ test('the system bars and the notifications plugins are the only ones of ours wi
   assert.deepEqual(conMetodos, [
     'AvisosDelMovilPlugin.java',
     'BarrasDelSistemaPlugin.java',
+    'CompartirDelMovilPlugin.java',
   ]);
 });
 
@@ -1216,6 +1220,7 @@ test('iOS: our plugins are registered on the bridge before the first page loads'
     'EntrarConApplePlugin',
     'BarrasDelSistemaPlugin',
     'AvisosDelMovilPlugin',
+    'CompartirDelMovilPlugin',
   ]) {
     assert.match(
       alCargar,
@@ -1304,7 +1309,7 @@ test('iOS: the bridge only reaches the plugins the web app uses, by name', () =>
   // not class names, not Cordova
   assert.match(
     puerta,
-    /static let permitidos: Set<String> = \["AvisosDelMovil", "BarrasDelSistema", "Console", "EntrarConApple"\]/,
+    /static let permitidos: Set<String> = \["AvisosDelMovil", "BarrasDelSistema", "CompartirDelMovil", "Console", "EntrarConApple"\]/,
   );
   assert.equal(
     pluginSwift(lee(`${IOS}/EntrarConApplePlugin.swift`)).nombre,
@@ -2063,3 +2068,161 @@ test('push: the versions that bring it, iOS 1.2 (3) and Android 1.2 (3)', () => 
   assert.match(GRADLE_APP, /versionCode 3\n/);
   assert.match(GRADLE_APP, /versionName "1\.2"\n/);
 });
+
+// The native share sheet (app 1.3, web ADR-020): the plugin `CompartirDelMovil`, with the
+// web app's contract (web `compartirDelMovil.js`) on both platforms
+
+test('share: the plugin exposes only comparte, on both platforms, registered before the bridge starts', () => {
+  const java = lee(`${PAQUETE}/CompartirDelMovilPlugin.java`);
+  const swift = lee(`${IOS}/CompartirDelMovilPlugin.swift`);
+  assert.equal(nombreJava(java), 'CompartirDelMovil');
+  assert.deepEqual(metodos(java), ['comparte']);
+  assert.deepEqual(pluginSwift(swift), {
+    nombre: 'CompartirDelMovil',
+    metodos: ['comparte'],
+  });
+  const actividad = lee(`${PAQUETE}/MainActivity.java`);
+  const registro = actividad.indexOf(
+    'registerPlugin(CompartirDelMovilPlugin.class)',
+  );
+  assert.ok(registro > -1 && registro < actividad.indexOf('super.onCreate'));
+  assert.match(
+    lee(`${IOS}/MainViewController.swift`),
+    /registerPluginInstance\(CompartirDelMovilPlugin\(\)\)/,
+  );
+  assert.match(
+    proyecto,
+    /\/\* CompartirDelMovilPlugin\.swift in Sources \*\/,/,
+  );
+});
+
+test('share: iOS checks the request first, one sheet at a time, anchored on an iPad, the file removed on closing', () => {
+  const swift = lee(`${IOS}/CompartirDelMovilPlugin.swift`);
+  assert.match(
+    swift,
+    /Compartir\.peticion\(\s*imagen: call\.options\["imagen"\],\s*mensaje: call\.options\["mensaje"\],\s*url: call\.options\["url"\],\s*sitio: Sitio\(bridge\?\.config\.serverURL\)\s*\)/,
+  );
+  assert.match(
+    swift,
+    /UIActivityViewController\(activityItems: elementos, applicationActivities: nil\)/,
+  );
+  assert.match(
+    swift,
+    /guard !self\.abierta, vista\.presentedViewController == nil, vista\.viewIfLoaded\?\.window != nil else/,
+  );
+  // Still open at the limit: closed by the app (also an extension on top), cancelado,
+  // once; the limit cancelled when the person closes it first
+  assert.match(
+    swift,
+    /DispatchQueue\.main\.asyncAfter\(deadline: \.now\(\) \+ Compartir\.plazoDeLaHoja, execute: alPlazo\)/,
+  );
+  assert.match(
+    swift,
+    /termina\(Compartir\.resultado\(completado: false\)\)\s*hoja\?\.presentingViewController\?\.dismiss\(animated: true\)/,
+  );
+  assert.match(
+    swift,
+    /guard unaVez\.primera\(\) else \{\s*return\s*\}\s*plazo\?\.cancel\(\)\s*hoja\?\.completionWithItemsHandler = nil\s*cierra\(\)/,
+  );
+  // Closed only when the sheet is gone, and answered once
+  assert.match(
+    swift,
+    /guard Compartir\.seCerro\(actividad: actividad\?\.rawValue, completado: completado\) else \{\s*return\s*\}\s*termina\(error == nil \? Compartir\.resultado\(completado: completado\) : nil\)/,
+  );
+  // Written off the main thread, and what an earlier share left removed at start
+  assert.match(swift, /DispatchQueue\.global\(qos: \.userInitiated\)\.async/);
+  assert.match(
+    swift,
+    /override public func load\(\) \{\s*if let raiz = Self\.raiz\(\) \{\s*try\? FileManager\.default\.removeItem\(at: raiz\)/,
+  );
+  assert.match(swift, /popoverPresentationController/);
+  assert.match(swift, /ancla\.sourceView = vista\.view/);
+  // The temporary folder, in the caches (never backed up), gone once the sheet closes
+  assert.match(swift, /\.cachesDirectory/);
+  assert.match(
+    swift,
+    /let cierra = \{ \[weak self\] in\s*if let carpeta \{\s*try\? FileManager\.default\.removeItem\(at: carpeta\)/,
+  );
+  // Nothing of what is shared is logged
+  assert.doesNotMatch(swift, /\bprint\(|NSLog|os_log|Logger/);
+});
+
+test('share: Android sends the image through the FileProvider, readable only by the app chosen', () => {
+  const java = lee(`${PAQUETE}/CompartirDelMovilPlugin.java`);
+  assert.match(java, /PeticionDeCompartir\.de\(/);
+  // The site's host alone, the same check as the links
+  for (const clase of ['PeticionDeCompartir', 'EnlaceDeLaWeb']) {
+    assert.match(
+      lee(`${PAQUETE}/${clase}.java`),
+      /VueltaAlSitio\.hostSolo\(servidor\)/,
+      clase,
+    );
+  }
+  // Each share its own file; written on the plugin's thread, the chooser on the main one
+  assert.match(java, /"comebackgolf-" \+ UUID\.randomUUID\(\) \+ "\.png"/);
+  assert.match(
+    java,
+    /getActivity\(\)\.runOnUiThread\(\(\) -> abre\(call, peticion, laImagen\)\)/,
+  );
+  assert.match(java, /catch \(RuntimeException sinSelector\)/);
+  assert.match(java, /Intent\.ACTION_SEND/);
+  assert.match(java, /FileProvider\.getUriForFile\(/);
+  assert.match(java, /Intent\.FLAG_GRANT_READ_URI_PERMISSION/);
+  assert.match(java, /Intent\.createChooser\(/);
+  assert.doesNotMatch(java, /Log\.|System\.out/);
+  // The provider is not exported and only grants what is shared
+  assert.match(
+    manifiesto,
+    /android:name="androidx\.core\.content\.FileProvider"[\s\S]*?android:exported="false"[\s\S]*?android:grantUriPermissions="true"/,
+  );
+  assert.match(
+    lee('android/app/src/main/res/xml/file_paths.xml'),
+    /<cache-path name="compartir" path="compartir\/" \/>/,
+  );
+});
+
+test(
+  'share: the image limit is the web one',
+  {
+    skip:
+      !existsSync(`${raiz}../ComebackGolfWeb/src/utils/compartirDelMovil.js`) &&
+      'the web repository is not next to this one',
+  },
+  () => {
+    // The web does not send more (src/utils/compartirDelMovil.js); the message limit is
+    // the app's own (the web's messages are far shorter)
+    const web = readFileSync(
+      `${raiz}../ComebackGolfWeb/src/utils/compartirDelMovil.js`,
+      'utf8',
+    );
+    assert.match(web, /export const TOPE_DE_LA_IMAGEN = 3 \* 1024 \* 1024;/);
+    // The iOS sheet closes itself before the web gives up
+    const espera = Number(
+      web
+        .match(/export const ESPERA_MAXIMA_MS = ([\d_]+);/)[1]
+        .replaceAll('_', ''),
+    );
+    const plazo = Number(
+      lee(`${REGLAS}/Compartir.swift`).match(
+        /plazoDeLaHoja: TimeInterval = (\d+)/,
+      )[1],
+    );
+    assert.ok(plazo * 1000 < espera, `${plazo} s must be under ${espera} ms`);
+    assert.match(
+      lee(`${PAQUETE}/PeticionDeCompartir.java`),
+      /TOPE_DE_LA_IMAGEN = 3 \* 1024 \* 1024;/,
+    );
+    assert.match(
+      lee(`${REGLAS}/Compartir.swift`),
+      /topeDeLaImagen = 3 \* 1024 \* 1024/,
+    );
+    assert.match(
+      lee(`${PAQUETE}/PeticionDeCompartir.java`),
+      /LARGO_MAXIMO_DEL_MENSAJE = 1000;/,
+    );
+    assert.match(
+      lee(`${REGLAS}/Compartir.swift`),
+      /largoMaximoDelMensaje = 1000/,
+    );
+  },
+);
