@@ -5,5 +5,7 @@
      shared external storage. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path name="my_cache_images" path="." />
+    <!-- The image of a share, for the app picked in the share sheet (CompartirDelMovil) -->
+    <cache-path name="compartir" path="compartir/" />
     <external-files-path name="camera_photos" path="Pictures/" />
 </paths>

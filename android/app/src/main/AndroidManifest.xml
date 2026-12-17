@@ -13,11 +13,13 @@
 
         <!-- Exported because it is the launcher activity: Android requires it for an
              activity with an intent filter, and the launcher could not open the app
-             otherwise. From an Intent the activity takes two things only: the
+             otherwise. From an Intent the activity takes three things only: the
              returns from Google's and Apple's sign-in (the App Links below), which
              VueltaDeGoogle and VueltaDeApple check and rebuild before the WebView
              loads them, and only while the app is waiting for one (SalidaAGoogle,
-             SalidaAApple). And the `route` extra of a tapped notification
+             SalidaAApple); the pages of shares and invite links (EnlaceDeLaWeb, the
+             App Link of /c/ and /i/), handed to the web app as a route, never loaded.
+             And the `route` extra of a tapped notification
              (AvisoTocado), read before every other extra is dropped: any app can
              send it, so it is only a path of the site («/», no «//», no «\»), which
              the web app checks again before opening it (web ADR-018,
@@ -66,6 +68,23 @@
                     android:path="/auth/apple/app-callback" />
             </intent-filter>
 
+            <!-- Shares (/c/) and invite links (/i/) of the site (app 1.3, web ADR-021): the
+                 web app opens their page (EnlaceDeLaWeb, through the event of a tapped
+                 notification). Every address under these paths is a page the app opens.
+                 Only www: app.comebackgolf.com (for the iPhone) has no assetlinks.json, and
+                 on Android 11 and older one unverified host leaves every App Link of the
+                 app unverified, the sign-in returns included. Verified against the same
+                 assetlinks.json -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="www.comebackgolf.com" />
+                <data android:pathPrefix="/c/" />
+                <data android:pathPrefix="/i/" />
+            </intent-filter>
+
         </activity>
 
         <provider
@@ -77,6 +96,12 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <!-- The site, named back to Chrome: the web can then ask whether the app is
+             installed (getInstalledRelatedApps) and offer «Abrir en la app» (web ADR-021) -->
+        <meta-data
+            android:name="asset_statements"
+            android:resource="@string/asset_statements" />
 
         <!-- Push notifications (web ADR-018, API ADR-063). Firebase hands the app what
              arrives with the app open; not exported, only Firebase starts it -->

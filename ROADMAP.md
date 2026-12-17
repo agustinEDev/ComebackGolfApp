@@ -10,5 +10,5 @@
 3. **iOS on the App Store.** Sign in with Apple, and native features beyond the web app
    (push notifications and the badge on the icon, built in iOS 1.1 and Android 1.2;
    sharing).
-4. **App Links and Universal Links.** Links in the emails open the app instead of the
-   browser.
+4. **App Links and Universal Links.** Shares (`/c/`) and invite links (`/i/`) open in the
+   app (1.3, [docs/app-links.md](docs/app-links.md)). Still to do: the links in the emails.
