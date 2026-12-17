@@ -16,39 +16,46 @@ import java.util.regex.Pattern;
  */
 final class EnlaceDeLaWeb {
 
-    /**
-     * `/c/` or `/i/` and a token: 1 to 128 base64url letters or dots, not starting with a
-     * dot (no `.` nor `..`). No %-escape gets through, nor more segments
-     */
-    private static final Pattern RUTA = Pattern.compile("/([ci])/([A-Za-z0-9_-][A-Za-z0-9._-]{0,127})");
+    /** A share's reference: the web's CompartidoToken.js (and the Worker's, and iOS) */
+    static final String FORMA_DEL_COMPARTIDO = "[A-Za-z0-9_-]{32}";
+
+    /** An invite link's token: the web's InviteLinkToken.js (and the Worker's, and iOS) */
+    static final String FORMA_DE_LA_INVITACION = "[A-Za-z0-9_-]{22}\\.[A-Za-z0-9_-]{22}";
+
+    /** `/c/` or `/i/` and a token of the exact shape of its page; one trailing slash */
+    private static final Pattern RUTA = Pattern.compile(
+        "/(?:(c)/(" + FORMA_DEL_COMPARTIDO + ")|(i)/(" + FORMA_DE_LA_INVITACION + "))/?"
+    );
 
     private EnlaceDeLaWeb() {}
 
     /**
+     * A claimed link this refuses leaves the app where it is (DECISIÓN, 17 Dec 2026):
+     * sending it to the browser could loop with the App Link.
+     *
      * @param intent what the activity was started or resumed with
      * @param servidor the site the app loads (`server.url` of the Capacitor configuration)
      * @return `/c/<ref>` or `/i/<token>`, rebuilt from what was checked, or null if the
-     *     Intent is not a VIEW of one of those pages of the site over https (the whole
-     *     authority of the site, as written; no user). The query and the fragment are
-     *     dropped
+     *     Intent is not a VIEW of one of those pages of the site: `https`, the site's host
+     *     in any case (hosts have none), no user and no port, not even `:443`, as on iOS
+     *     (a site with a port, a development server, takes no links). One trailing slash,
+     *     the query and the fragment are dropped
      */
     static String de(Intent intent, String servidor) {
-        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction()) || servidor == null) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())) {
             return null;
         }
         Uri enlace = intent.getData();
-        if (enlace == null) {
+        Uri sitio = VueltaAlSitio.sitioHttps(servidor);
+        if (enlace == null || sitio == null || sitio.getPort() != -1) {
             return null;
         }
-        Uri sitio = Uri.parse(servidor);
-        String autoridad = sitio.getEncodedAuthority();
         boolean delSitio =
-            "https".equals(sitio.getScheme()) &&
-            autoridad != null &&
-            !autoridad.isEmpty() &&
-            sitio.getUserInfo() == null &&
             "https".equals(enlace.getScheme()) &&
-            autoridad.equals(enlace.getEncodedAuthority());
+            enlace.getUserInfo() == null &&
+            enlace.getPort() == -1 &&
+            sitio.getHost() != null &&
+            sitio.getHost().equalsIgnoreCase(enlace.getHost());
         String camino = enlace.getEncodedPath();
         if (!delSitio || camino == null) {
             return null;
@@ -57,6 +64,6 @@ final class EnlaceDeLaWeb {
         if (!pagina.matches()) {
             return null;
         }
-        return "/" + pagina.group(1) + "/" + pagina.group(2);
+        return pagina.group(1) != null ? "/c/" + pagina.group(2) : "/i/" + pagina.group(4);
     }
 }

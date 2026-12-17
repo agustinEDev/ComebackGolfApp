@@ -13,14 +13,34 @@ kept until the web app listens (cold start). The web app already follows it, aft
 check (`rutaDeUnAviso`), with a client-side navigation.
 
 The check is the same on both platforms (`EnlaceDeLaWeb`, in `ReglasNativas` on iOS and in
-the app package on Android):
+the app package on Android), on top of each platform's check of the site (`Sitio.esSuya` on
+iOS, `VueltaAlSitio.sitioHttps` on Android):
 
-- `https` only, no user, no port, the host written exactly as the site's;
-- the path is `/c/` or `/i/` and a token: 1 to 128 base64url letters or dots, not starting
-  with a dot (no `.` nor `..`), no `%`-escapes, no more segments;
-- the query and the fragment are dropped; the route is rebuilt from what was checked.
+- `https` only, no user and **no port, not even `:443`** (a site with a port, a development
+  server, takes no links);
+- the site's host, or on iOS also `app.comebackgolf.com`, **in any case** (hosts have none);
+- the path is `/c/<ref>` or `/i/<token>` with the **exact shape of its page, as on the web
+  and the Worker**: a share's reference is 32 base64url characters (`CompartidoToken.js`), an
+  invite link's token is 22, a dot and 22 (`InviteLinkToken.js`). A configuration test
+  compares them with the web when its repository sits next to this one;
+- **one trailing slash**, the query and the fragment are dropped; the route is rebuilt from
+  what was checked.
+
+A claimed link the rule refuses **leaves the app where it is** (DECISIÓN, 17 Dec 2026): sending
+it to the browser could loop with the Universal Link or App Link.
 
 Any app or page can open one of these links: at worst, a public page of Comeback Golf opens.
+
+## Publication order (a requirement)
+
+1. Release of the web with the `applinks` of its apple-app-site-association (web ADR-020),
+   and the Worker of `app.comebackgolf.com` deployed (web `cloudflare/open-in-app-worker`).
+2. Apple's CDN serves both:
+   `https://app-site-association.cdn-apple.com/a/v1/www.comebackgolf.com` and
+   `https://app-site-association.cdn-apple.com/a/v1/app.comebackgolf.com`, each with
+   `/c/*` and `/i/*`.
+3. Only then, app 1.3 goes to review. The web's «Abrir en la app» stays off until 1.3 is
+   approved (`ABRIR_EN_LA_APP`).
 
 ## iOS
 
@@ -31,6 +51,9 @@ Any app or page can open one of these links: at worst, a public page of Comeback
 - `app.comebackgolf.com` exists because iOS does not open the app from a link to the same
   domain as the page: «Abrir en la app» on the web points there. Without the app, that host
   (a Cloudflare Worker, web `cloudflare/open-in-app-worker`) sends iOS to the App Store.
+- `SceneDelegate` tells Capacitor's scene proxy about the scene before the window shows:
+  the proxy keeps the link that opened a closed app until the first `viewDidAppear`, once
+  the plugins are loaded.
 - `AvisosDelMovilPlugin` listens to Capacitor's scene notifications,
   `capacitorSceneOpenUniversalLink` and `capacitorSceneOpenURL` (the Smart App Banner's
   «Abrir» arrives as an `https` URL). The Capacitor 8 names carry the same links again and
@@ -46,7 +69,9 @@ Any app or page can open one of these links: at worst, a public page of Comeback
 - **Not** `app.comebackgolf.com`: it serves no `assetlinks.json`, and on Android 11 and older
   one unverified host leaves every App Link of the app unverified, the sign-in returns
   included. The web's Android button uses an `intent:` of www instead.
-- `onNewIntent` takes a tapped notification first, then a link, then the sign-in returns.
+- `onNewIntent` takes a tapped notification first, then a link, then the sign-in returns. A
+  link is never a tap: a VIEW with an address never has its `route` extra read (the link
+  wins, also over Chrome's extras).
   A link replayed from the recent apps, or the starting Intent of a recreated activity, is
   not followed again.
 - `asset_statements` names the site back, so Chrome can answer the web's

@@ -271,8 +271,11 @@ test('the app claims the returns from Google and Apple, shares and invite links,
       );
     }
   }
+  // Each filter found by what it claims, not by its place in the manifest
+  const deEnlaces = deVer.filter((f) => /android:pathPrefix=/.test(f.cuerpo));
+  const deVueltas = deVer.filter((f) => !deEnlaces.includes(f));
   const rutas = [];
-  for (const vuelta of deVer.slice(0, 2)) {
+  for (const vuelta of deVueltas) {
     const datos = datosDe(vuelta);
     // An exact path: `pathPrefix` or `pathPattern` would claim more than the return
     assert.equal(datos.length, 1);
@@ -281,14 +284,15 @@ test('the app claims the returns from Google and Apple, shares and invite links,
     assert.equal(datos[0].host, new URL(config.server.url).host);
     rutas.push(datos[0].path);
   }
-  assert.deepEqual(rutas, [
-    '/auth/google/app-callback',
+  assert.deepEqual(rutas.sort(), [
     '/auth/apple/app-callback',
+    '/auth/google/app-callback',
   ]);
   // Shares (/c/) and invite links (/i/) of www only: app.comebackgolf.com is for the
   // iPhone. Claiming a host with no assetlinks.json would, on Android 11 and older,
   // leave every App Link of the app unverified, the sign-in returns included
-  assert.deepEqual(datosDe(deVer[2]), [
+  assert.equal(deEnlaces.length, 1);
+  assert.deepEqual(datosDe(deEnlaces[0]), [
     { scheme: 'https' },
     { host: new URL(config.server.url).host },
     { pathPrefix: '/c/' },
@@ -317,11 +321,14 @@ test('the app does not claim the return address of the web', () => {
 test('a link of a share or an invite link goes to the web app as a tapped route', () => {
   const actividad = lee(`${PAQUETE}/MainActivity.java`);
   const enlace = lee(`${PAQUETE}/EnlaceDeLaWeb.java`);
-  // The same check of the site and the scheme as the sign-in returns, with its own
-  // paths; the route rebuilt from what was checked
-  assert.match(
-    enlace,
-    /Pattern\.compile\("\/\(\[ci\]\)\/\(\[A-Za-z0-9_-\]\[A-Za-z0-9\._-\]\{0,127\}\)"\)/,
+  // The site's own check, shared with the sign-in returns, and the web's token shapes;
+  // the route rebuilt from what was checked
+  assert.match(enlace, /VueltaAlSitio\.sitioHttps\(servidor\)/);
+  assert.ok(enlace.includes('FORMA_DEL_COMPARTIDO = "[A-Za-z0-9_-]{32}";'));
+  assert.ok(
+    enlace.includes(
+      'FORMA_DE_LA_INVITACION = "[A-Za-z0-9_-]{22}\\\\.[A-Za-z0-9_-]{22}";',
+    ),
   );
   assert.doesNotMatch(enlace, /comebackgolf\.com/);
   assert.match(
@@ -339,12 +346,52 @@ test('a link of a share or an invite link goes to the web app as a tapped route'
     [...orden].sort((a, b) => a - b),
     orden,
   );
+  // A link is never a tap: its `route` extra is not even read
+  assert.match(
+    lee(`${PAQUETE}/AvisoTocado.java`),
+    /if \(Intent\.ACTION_VIEW\.equals\(intent\.getAction\(\)\) && intent\.getData\(\) != null\) \{\s*return null;/,
+  );
   // Not again when the activity is recreated: its Intent is the link already followed
   assert.match(
     actividad,
     /if \(!\(creando && recreada\)\) \{\s*avisaDelToque\(enlace\);/,
   );
 });
+
+// The web's token shapes, when the web repository sits next to this one (locally; the
+// CI has only this repository). The same shapes are asserted above and in Swift
+const WEB = `${raiz}../ComebackGolfWeb/src/domain/value_objects`;
+test(
+  'the token shapes are the web ones',
+  { skip: !existsSync(WEB) && 'the web repository is not next to this one' },
+  () => {
+    const forma = (fichero, nombre) =>
+      readFileSync(`${WEB}/${fichero}`, 'utf8').match(
+        new RegExp(`export const ${nombre} = /\\^(.+)\\$/;`),
+      )[1];
+    const java = lee(`${PAQUETE}/EnlaceDeLaWeb.java`);
+    const swift = lee(`${REGLAS}/EnlaceDeLaWeb.swift`);
+    const delCompartido = forma(
+      'CompartidoToken.js',
+      'FORMA_DEL_TOKEN_DE_COMPARTIDO',
+    );
+    const deLaInvitacion = forma('InviteLinkToken.js', 'FORMA_DEL_TOKEN');
+    // In Java and Swift sources a backslash is written twice
+    const escrita = (f) => f.replaceAll('\\', '\\\\');
+    assert.ok(
+      java.includes(`FORMA_DEL_COMPARTIDO = "${escrita(delCompartido)}";`),
+    );
+    assert.ok(
+      java.includes(`FORMA_DE_LA_INVITACION = "${escrita(deLaInvitacion)}";`),
+    );
+    assert.ok(
+      swift.includes(`formaDelCompartido = "${escrita(delCompartido)}"`),
+    );
+    assert.ok(
+      swift.includes(`formaDeLaInvitacion = "${escrita(deLaInvitacion)}"`),
+    );
+  },
+);
 
 test('Chrome may tell the web the app is installed (getInstalledRelatedApps)', () => {
   // The web lists the app in its manifest (related_applications); the app names the
@@ -900,8 +947,18 @@ test('iOS: a Universal Link reaches the web app as a tapped route, checked first
   const reglas = lee(`${REGLAS}/EnlaceDeLaWeb.swift`);
   assert.match(
     reglas,
-    /public static let hostParaAbrir = "app\.comebackgolf\.com"/,
+    /\n {4}static let hostParaAbrir = "app\.comebackgolf\.com"/,
   );
+  // The site's own check (https, no user, no port), also for app.comebackgolf.com
+  assert.match(reglas, /guard sitio\.esSuya\(partes\) else/);
+  // A cold start link: the proxy waits for the first viewDidAppear, so it is told of
+  // the scene before the window shows
+  const escena = lee(`${IOS}/SceneDelegate.swift`);
+  const proxy = escena.indexOf(
+    'SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)',
+  );
+  assert.ok(proxy > -1);
+  assert.ok(proxy < escena.indexOf('window?.makeKeyAndVisible()'));
 });
 
 test('iOS: the app may sign in with Apple and receive push notifications, and nothing else', () => {

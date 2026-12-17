@@ -23,9 +23,16 @@ final class AvisoTocado {
     /** The longest route taken: longer than any path of the site. */
     static final int LARGO_MAXIMO = 512;
 
-    /** The route of the tapped notification, or null if this Intent is not a tap. */
+    /**
+     * The route of the tapped notification, or null if this Intent is not a tap. A link
+     * (a VIEW with an address: a share, an invite link or a sign-in return) is never a
+     * tap, whatever its extras: the link wins, and its `route` extra is not even read.
+     */
     static String de(Intent intent) {
         if (intent == null || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) {
+            return null;
+        }
+        if (Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null) {
             return null;
         }
         String ruta;

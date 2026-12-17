@@ -12,9 +12,12 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
   and `/i/…` are Universal Links on iOS (also on `app.comebackgolf.com`, the host of the web's
   «Abrir en la app») and a verified App Link on Android (www only). The app never loads them:
   their route, rebuilt from a checked host and token (`EnlaceDeLaWeb`, the same rule on both
-  platforms), reaches the web app as a tapped notification's (`avisoTocado`), which it already
-  follows; also when the link opens a closed app, and not again when Android recreates the
-  activity. iOS listens to Capacitor's scene notifications (also the Smart App Banner's
+  platforms: https, no user, no port, the host in any case, the web's exact token shapes, one
+  trailing slash dropped), reaches the web app as a tapped notification's (`avisoTocado`),
+  which it already follows; also when the link opens a closed app, and not again when
+  Android recreates the activity. A link the rule refuses leaves the app where it is. A link
+  is never a tapped notification: its `route` extra is not read. Publication order in
+  [docs/app-links.md](docs/app-links.md): web release and Worker, Apple's CDN, then review. iOS listens to Capacitor's scene notifications (also the Smart App Banner's
   «Abrir»). Android names the site back (`asset_statements`), so Chrome can tell the web the
   app is installed (`getInstalledRelatedApps`). Needs the web with ADR-020 in production (the
   apple-app-site-association with `applinks`) and, for `app.comebackgolf.com`, its Worker

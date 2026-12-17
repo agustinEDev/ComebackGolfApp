@@ -31,15 +31,19 @@ import org.robolectric.shadows.ShadowWebView;
  *
  *   case | Intent                                          | event `avisoTocado`
  *   -----|-------------------------------------------------|-----------------------------
- *   E1   | VIEW https://www.comebackgolf.com/c/<ref>       | {ruta: /c/<ref>}
- *   E2   | VIEW .../i/<token>?x=1#y                        | {ruta: /i/<token>}
+ *   E1   | VIEW https://www.comebackgolf.com/c/<ref of 32> | {ruta: /c/<ref>}
+ *   E2   | VIEW .../i/<22>.<22>?x=1#y, or with one         | {ruta: /i/<token>}
+ *        | trailing slash, or the host in capitals         |
  *   E3   | the app opens from the link (cold start)        | kept until the web listens;
  *        |                                                 | the start page still loads
  *   E4   | with the app running                            | at once, no page load
- *   E5   | another host, http, port, user, other path,     | none
- *        | bad token, not VIEW, no data                    |
+ *   E5   | another host, http, any port (also :443), user, | none: the app stays where it
+ *        | other path, a token of another shape, not VIEW, | is (DECISIÓN: never to the
+ *        | no data                                         | browser)
  *   E6   | replayed from the recent apps                   | none
  *   E7   | the activity recreated (saved state)            | none
+ *   E8   | a link that also carries a `route` extra, or    | the link: the extra is not
+ *        | Chrome's extras (browser_fallback_url)          | even read
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(shadows = ShadowServiceWorkerController.class)
@@ -86,8 +90,13 @@ public class EnlaceDeLaWebTest {
     public void laRutaDeUnCompartidoYDeUnaInvitacion() {
         assertEquals("/c/" + REF, EnlaceDeLaWeb.de(enlace(SITIO + "/c/" + REF), SITIO));
         assertEquals("/i/" + TOKEN, EnlaceDeLaWeb.de(enlace(SITIO + "/i/" + TOKEN + "?x=1#y"), SITIO));
-        assertEquals("/i/-a.b_c", EnlaceDeLaWeb.de(enlace(SITIO + "/i/-a.b_c"), SITIO));
-        assertEquals("/c/" + "a".repeat(128), EnlaceDeLaWeb.de(enlace(SITIO + "/c/" + "a".repeat(128)), SITIO));
+    }
+
+    @Test
+    public void unaBarraFinalYElHostEnMayusculasValen() {
+        assertEquals("/c/" + REF, EnlaceDeLaWeb.de(enlace(SITIO + "/c/" + REF + "/"), SITIO));
+        assertEquals("/i/" + TOKEN, EnlaceDeLaWeb.de(enlace(SITIO + "/i/" + TOKEN + "/?x=1"), SITIO));
+        assertEquals("/c/" + REF, EnlaceDeLaWeb.de(enlace("https://WWW.ComebackGolf.COM/c/" + REF), SITIO));
     }
 
     @Test
@@ -99,27 +108,80 @@ public class EnlaceDeLaWebTest {
             "https://www.comebackgolf.com.evil.example/c/" + REF,
             "http://www.comebackgolf.com/c/" + REF,
             "https://www.comebackgolf.com:8443/c/" + REF,
+            "https://www.comebackgolf.com:443/c/" + REF,
             "https://u@www.comebackgolf.com/c/" + REF,
             "comebackgolf://c/" + REF,
         }) {
             assertNull(direccion, EnlaceDeLaWeb.de(enlace(direccion), SITIO));
         }
         assertNull(EnlaceDeLaWeb.de(enlace(SITIO + "/c/" + REF), null));
+        // A site with a port (a development server) takes no links, with or without it
+        assertNull(EnlaceDeLaWeb.de(enlace("https://localhost:8443/c/" + REF), "https://localhost:8443"));
+        assertNull(EnlaceDeLaWeb.de(enlace("https://localhost/c/" + REF), "https://localhost:8443"));
+        // Nor a site written with a user
+        assertNull(EnlaceDeLaWeb.de(enlace(SITIO + "/c/" + REF), "https://u@www.comebackgolf.com"));
+        assertNull(EnlaceDeLaWeb.de(enlace("http://www.comebackgolf.com/c/" + REF), "http://www.comebackgolf.com"));
         assertNull(EnlaceDeLaWeb.de(null, SITIO));
         assertNull(EnlaceDeLaWeb.de(new Intent(Intent.ACTION_VIEW), SITIO));
         assertNull(EnlaceDeLaWeb.de(new Intent(Intent.ACTION_SEND, Uri.parse(SITIO + "/c/" + REF)), SITIO));
     }
 
     @Test
-    public void soloLaPaginaDeUnCompartidoODeUnaInvitacion() {
+    public void soloLaFormaExactaDeCadaPagina() {
+        String otraRef = REF.substring(1);
         for (String camino : new String[] {
             "/", "/c/", "/i/", "/c", "/dashboard", "/x/" + REF, "/C/" + REF,
-            "/c/" + REF + "/", "/c/" + REF + "/x", "//c/" + REF, "/c//" + REF,
-            "/c/.", "/c/..", "/c/.x", "/c/%2e%2e", "/c/a%2Fb", "/c/a%5Cb",
-            "/auth/google/app-callback", "/c/" + "a".repeat(129),
+            "/c/" + REF + "//", "/c/" + REF + "/x", "//c/" + REF, "/c//" + REF,
+            "/c/" + otraRef, "/c/" + REF + "a", "/c/" + TOKEN, "/i/" + REF,
+            "/i/" + TOKEN.substring(1), "/i/" + TOKEN + "a", "/i/" + TOKEN.replace('.', '_'),
+            "/c/" + otraRef + "%2e", "/auth/google/app-callback",
         }) {
             assertNull(camino, EnlaceDeLaWeb.de(enlace(SITIO + camino), SITIO));
         }
+    }
+
+    @Test
+    public void lasFormasSonLasDeLaWeb() {
+        // The web: CompartidoToken.js and InviteLinkToken.js (also the Worker's), and iOS
+        assertEquals("[A-Za-z0-9_-]{32}", EnlaceDeLaWeb.FORMA_DEL_COMPARTIDO);
+        assertEquals("[A-Za-z0-9_-]{22}\\.[A-Za-z0-9_-]{22}", EnlaceDeLaWeb.FORMA_DE_LA_INVITACION);
+    }
+
+    @Test
+    public void unEnlaceNoLeeElExtraDeUnAviso() {
+        Intent conExtra = enlace(SITIO + "/c/" + REF).putExtra("route", "/dashboard");
+        assertNull(AvisoTocado.de(conExtra));
+        assertEquals("/c/" + REF, EnlaceDeLaWeb.de(conExtra, SITIO));
+    }
+
+    @Test
+    public void elEnlaceGanaAlExtraYALosExtrasDeChrome() {
+        ActivityController<MainActivity> controlador = Robolectric.buildActivity(MainActivity.class).setup();
+        PluginCall oyente = oyente();
+        escucha(controlador.get(), oyente);
+
+        controlador.newIntent(
+            enlace(SITIO + "/c/" + REF)
+                .putExtra("route", "/dashboard")
+                .putExtra("browser_fallback_url", SITIO + "/c/" + REF)
+                .putExtra("com.android.browser.application_id", "com.android.chrome")
+        );
+        HiloDeLosPlugins.drena(controlador.get().getBridge());
+
+        assertEquals("/c/" + REF, ruta(oyente));
+    }
+
+    @Test
+    public void enFrioElEnlaceGanaAlExtra() {
+        ActivityController<MainActivity> controlador = Robolectric.buildActivity(
+            MainActivity.class,
+            enlace(SITIO + "/i/" + TOKEN).putExtra("route", "/dashboard")
+        ).setup();
+        PluginCall oyente = oyente();
+
+        escucha(controlador.get(), oyente);
+
+        assertEquals("/i/" + TOKEN, ruta(oyente));
     }
 
     @Test

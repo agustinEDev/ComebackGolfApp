@@ -10,67 +10,64 @@ import Foundation
  A link reaches the web app as the route of a tapped notification (`avisoTocado`), which
  it already follows (web `rutaDeUnAviso`, checked again there). Any app or page can open
  one of these links: at worst, a public page of Comeback Golf opens.
+
+ A claimed link this rule refuses leaves the app where it is (DECISIÓN, 17 Dec 2026):
+ sending it to the browser could loop with the Universal Link.
  */
 public enum EnlaceDeLaWeb {
 
     /// The host of «Abrir en la app» (web `cloudflare/open-in-app-worker`)
-    public static let hostParaAbrir = "app.comebackgolf.com"
+    static let hostParaAbrir = "app.comebackgolf.com"
 
-    /// The pages the app opens
-    private static let tipos: Set<String> = ["c", "i"]
+    /// A share's reference: the web's `CompartidoToken.js` (and the Worker's)
+    static let formaDelCompartido = "[A-Za-z0-9_-]{32}"
 
-    /// The longest token taken: longer than any of the web's
-    private static let largoMaximoDelToken = 128
+    /// An invite link's token: the web's `InviteLinkToken.js` (and the Worker's)
+    static let formaDeLaInvitacion = "[A-Za-z0-9_-]{22}\\.[A-Za-z0-9_-]{22}"
 
-    /// The letters of a token: base64url and the dot of an invite link
-    private static let letras = CharacterSet(
-        charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-"
-    )
+    private static let formas: [Substring: Regex<AnyRegexOutput>] = [
+        "c": try! Regex(formaDelCompartido),
+        "i": try! Regex(formaDeLaInvitacion)
+    ]
 
     /**
      - Parameters:
        - url: the link iOS hands over (Universal Link, or the Smart App Banner's «Abrir»)
        - sitio: the site the app loads
      - Returns: `/c/<ref>` or `/i/<token>`, rebuilt from what was checked; nil for
-       anything else. https only, no user, no port, the host written exactly as the
-       site's or `hostParaAbrir`; the query and the fragment are dropped. A token is
-       1 to 128 base64url letters or dots that does not start with a dot (no `.` nor
-       `..`), and no %-escape gets through
+       anything else. The site's own check (`Sitio.esSuya`: https, no user, no port, not
+       even `:443`) on the site's host or `hostParaAbrir`, either in any case (hosts have
+       none); one trailing slash, the query and the fragment are dropped; the token has
+       the exact shape of its page, as on the web
      */
     public static func ruta(de url: URL?, sitio: Sitio?) -> String? {
         guard
             let url,
             let sitio,
-            let partes = URLComponents(url: url, resolvingAgainstBaseURL: false),
-            partes.scheme == "https",
-            partes.user == nil,
-            partes.password == nil,
-            partes.port == nil,
-            let host = partes.percentEncodedHost,
+            var partes = URLComponents(url: url, resolvingAgainstBaseURL: false),
+            let host = partes.percentEncodedHost?.lowercased(),
             host == sitio.host || host == hostParaAbrir
         else {
             return nil
         }
-        let trozos = partes.percentEncodedPath.split(separator: "/", omittingEmptySubsequences: false)
+        // The site's check, on the site's host: the same for app.comebackgolf.com
+        partes.percentEncodedHost = sitio.host
+        guard sitio.esSuya(partes) else {
+            return nil
+        }
+        var camino = partes.percentEncodedPath
+        if camino.hasSuffix("/") {
+            camino.removeLast()
+        }
+        let trozos = camino.split(separator: "/", omittingEmptySubsequences: false)
         guard
             trozos.count == 3,
             trozos[0].isEmpty,
-            tipos.contains(String(trozos[1])),
-            esToken(trozos[2])
+            let forma = formas[trozos[1]],
+            (try? forma.wholeMatch(in: trozos[2])) != nil
         else {
             return nil
         }
         return "/\(trozos[1])/\(trozos[2])"
-    }
-
-    private static func esToken(_ texto: Substring) -> Bool {
-        guard
-            !texto.isEmpty,
-            texto.count <= largoMaximoDelToken,
-            texto.first != "."
-        else {
-            return false
-        }
-        return texto.unicodeScalars.allSatisfy(letras.contains)
     }
 }

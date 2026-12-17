@@ -8,13 +8,18 @@ import XCTest
 
    case | link                                              | route
    -----|---------------------------------------------------|---------------------------
-   L1   | https://www.comebackgolf.com/c/<ref>              | /c/<ref>
-   L2   | https://www.comebackgolf.com/i/<token>            | /i/<token>
+   L1   | https://www.comebackgolf.com/c/<ref of 32>        | /c/<ref>
+   L2   | https://www.comebackgolf.com/i/<22>.<22>          | /i/<token>
    L3   | the same on app.comebackgolf.com                  | the same route
    L4   | with a query or a fragment                        | the route without them
-   L5   | another host, http, a port, a user, no site       | nil
-   L6   | another path, more segments, a trailing slash,    | nil
-        | an empty token, `.` or `..`, %-escapes, 129 chars |
+   L5   | one trailing slash                                | the route without it
+   L6   | the host in capitals (hosts have no case)         | the route
+   L7   | another host, http, any port (also :443), a user, | nil: the app stays where it
+        | no site                                           | is (DECISIÓN: never to the
+        |                                                   | browser, no loop with the
+        |                                                   | Universal Link)
+   L8   | another path, more segments, two slashes, a token | nil
+        | of another shape or of the other page, %-escapes  |
  */
 final class EnlaceDeLaWebTests: XCTestCase {
 
@@ -37,8 +42,15 @@ final class EnlaceDeLaWebTests: XCTestCase {
         XCTAssertEqual(ruta("https://app.comebackgolf.com/i/\(token)"), "/i/\(token)")
     }
 
-    func testDropsTheQueryAndTheFragment() {
+    func testDropsTheQueryTheFragmentAndOneTrailingSlash() {
         XCTAssertEqual(ruta("https://www.comebackgolf.com/c/\(ref)?utm=x&next=//evil#y"), "/c/\(ref)")
+        XCTAssertEqual(ruta("https://www.comebackgolf.com/c/\(ref)/"), "/c/\(ref)")
+        XCTAssertEqual(ruta("https://app.comebackgolf.com/i/\(token)/?x=1"), "/i/\(token)")
+    }
+
+    func testTheHostHasNoCase() {
+        XCTAssertEqual(ruta("https://WWW.ComebackGolf.COM/c/\(ref)"), "/c/\(ref)")
+        XCTAssertEqual(ruta("https://App.ComebackGolf.com/i/\(token)"), "/i/\(token)")
     }
 
     func testOnlyTheSiteOverHttpsWithNoUserNorPort() {
@@ -47,9 +59,10 @@ final class EnlaceDeLaWebTests: XCTestCase {
             "https://api.comebackgolf.com/c/\(ref)",
             "https://evil.example/c/\(ref)",
             "https://www.comebackgolf.com.evil.example/c/\(ref)",
-            "https://WWW.COMEBACKGOLF.COM/c/\(ref)",
             "http://www.comebackgolf.com/c/\(ref)",
             "https://www.comebackgolf.com:8443/c/\(ref)",
+            "https://www.comebackgolf.com:443/c/\(ref)",
+            "https://app.comebackgolf.com:443/c/\(ref)",
             "https://u@www.comebackgolf.com/c/\(ref)",
             "https://u:p@app.comebackgolf.com/c/\(ref)",
             "comebackgolf://c/\(ref)"
@@ -60,19 +73,22 @@ final class EnlaceDeLaWebTests: XCTestCase {
         XCTAssertNil(EnlaceDeLaWeb.ruta(de: URL(string: "https://www.comebackgolf.com/c/\(ref)"), sitio: nil))
     }
 
-    func testOnlyASharePathOrAnInvitePath() {
+    func testOnlyTheExactShapeOfEachPage() {
+        let otraRef = String(ref.dropLast())
         for camino in [
             "/", "/c/", "/i/", "/c", "/dashboard", "/x/\(ref)", "/C/\(ref)",
-            "/c/\(ref)/", "/c/\(ref)/x", "//c/\(ref)", "/c//\(ref)",
-            "/c/.", "/c/..", "/c/.x", "/c/%2e%2e", "/c/a%2Fb", "/c/a%5Cb",
-            "/auth/google/app-callback", "/c/" + String(repeating: "a", count: 129)
+            "/c/\(ref)//", "/c/\(ref)/x", "//c/\(ref)", "/c//\(ref)",
+            "/c/\(otraRef)", "/c/\(ref)a", "/c/\(token)", "/i/\(ref)",
+            "/i/\(token.dropLast())", "/i/\(token)a", "/i/\(token.replacingOccurrences(of: ".", with: "_"))",
+            "/c/\(otraRef)%2e", "/c/\(otraRef)!", "/auth/google/app-callback"
         ] {
             XCTAssertNil(ruta("https://www.comebackgolf.com\(camino)"), camino)
         }
-        XCTAssertEqual(
-            ruta("https://www.comebackgolf.com/c/" + String(repeating: "a", count: 128)),
-            "/c/" + String(repeating: "a", count: 128)
-        )
-        XCTAssertEqual(ruta("https://www.comebackgolf.com/i/-a.b_c"), "/i/-a.b_c")
+    }
+
+    func testTheShapesAreTheWebs() {
+        // The web: `CompartidoToken.js` and `InviteLinkToken.js` (also the Worker's)
+        XCTAssertEqual(EnlaceDeLaWeb.formaDelCompartido, "[A-Za-z0-9_-]{32}")
+        XCTAssertEqual(EnlaceDeLaWeb.formaDeLaInvitacion, "[A-Za-z0-9_-]{22}\\.[A-Za-z0-9_-]{22}")
     }
 }
