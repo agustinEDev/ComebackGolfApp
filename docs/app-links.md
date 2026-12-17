@@ -3,7 +3,7 @@
 From 1.3 the app opens two pages of the site itself: a share (`/c/<ref>`, API ADR-068) and an
 invite link (`/i/<token>`, API ADR-066). Tapping one in WhatsApp, Mail or Notes opens the app
 on that page, also when the app was closed. Everything else of the site stays in the browser
-(web ADR-020).
+(web ADR-021).
 
 ## How a link reaches the page
 
@@ -33,7 +33,7 @@ Any app or page can open one of these links: at worst, a public page of Comeback
 
 ## Publication order (a requirement)
 
-1. Release of the web with the `applinks` of its apple-app-site-association (web ADR-020),
+1. Release of the web with the `applinks` of its apple-app-site-association (web ADR-021),
    and the Worker of `app.comebackgolf.com` deployed (web `cloudflare/open-in-app-worker`).
 2. Apple's CDN serves both:
    `https://app-site-association.cdn-apple.com/a/v1/www.comebackgolf.com` and

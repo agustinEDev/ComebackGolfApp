@@ -2,7 +2,7 @@ import XCTest
 @testable import ReglasNativas
 
 /**
- What `CompartirDelMovil.comparte` takes from the web app (app 1.3, web ADR-020): the
+ What `CompartirDelMovil.comparte` takes from the web app (app 1.3, web ADR-021): the
  share sheet with the image of a share, its message and its link.
 
    case | input                                              | result

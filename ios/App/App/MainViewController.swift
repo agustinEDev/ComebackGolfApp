@@ -30,7 +30,7 @@ class MainViewController: CAPBridgeViewController {
         bridge.registerPluginInstance(BarrasDelSistemaPlugin())
         // Push notifications and the icon number (web ADR-018)
         bridge.registerPluginInstance(AvisosDelMovilPlugin())
-        // The system share sheet with the image of a share (web ADR-020)
+        // The system share sheet with the image of a share (web ADR-021)
         bridge.registerPluginInstance(CompartirDelMovilPlugin())
 
         soloElSitioLlegaAlPuente(bridge)

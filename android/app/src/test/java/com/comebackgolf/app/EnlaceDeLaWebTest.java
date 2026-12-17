@@ -26,7 +26,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowWebView;
 
 /**
- * A share or an invite link opens its page in the app (app 1.3, web ADR-020): the App
+ * A share or an invite link opens its page in the app (app 1.3, web ADR-021): the App
  * Link of www reaches the web app as the route of a tapped notification.
  *
  *   case | Intent                                          | event `avisoTocado`

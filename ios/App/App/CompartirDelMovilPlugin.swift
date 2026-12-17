@@ -3,7 +3,7 @@ import ReglasNativas
 import UIKit
 
 /**
- The system share sheet with the image of a share (app 1.3, web ADR-020), with the name
+ The system share sheet with the image of a share (app 1.3, web ADR-021), with the name
  the web app uses (`globalThis.Capacitor.Plugins.CompartirDelMovil`), as on Android:
 
  - `comparte({imagen?, mensaje, url})`: `imagen`, a PNG in base64 with no prefix (at most

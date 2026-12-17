@@ -38,7 +38,7 @@ import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.shadows.ShadowWebView;
 
 /**
- * The native share sheet (app 1.3, web ADR-020): `comparte({imagen?, mensaje, url})`, the
+ * The native share sheet (app 1.3, web ADR-021): `comparte({imagen?, mensaje, url})`, the
  * web app's contract (web `compartirDelMovil.js`).
  *
  *   case | call                                             | result

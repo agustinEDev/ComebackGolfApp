@@ -16,7 +16,7 @@ import UserNotifications
  - `abreAjustes()`: the app's notification settings.
  - event `avisoTocado` `{ruta}`: a tapped notification (CentroDeAvisos), kept until the
    web app listens when the tap opened the app. Also a share or an invite link opened as a
-   Universal Link (app 1.3, web ADR-020; EnlaceDeLaWeb), which the web app follows the
+   Universal Link (app 1.3, web ADR-021; EnlaceDeLaWeb), which the web app follows the
    same way.
 
  APNs only, no Firebase on iOS. Nothing it handles is logged, and Capacitor's logging

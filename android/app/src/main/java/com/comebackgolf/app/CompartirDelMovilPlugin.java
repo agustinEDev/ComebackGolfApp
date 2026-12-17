@@ -19,7 +19,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * The system share sheet with the image of a share (app 1.3, web ADR-020), with the name
+ * The system share sheet with the image of a share (app 1.3, web ADR-021), with the name
  * the web app uses (`globalThis.Capacitor.Plugins.CompartirDelMovil`), as on iOS:
  * `comparte({imagen?, mensaje, url})`, checked by PeticionDeCompartir.
  *
