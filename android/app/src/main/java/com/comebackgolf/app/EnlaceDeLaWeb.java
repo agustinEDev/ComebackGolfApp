@@ -36,9 +36,10 @@ final class EnlaceDeLaWeb {
      * @param intent what the activity was started or resumed with
      * @param servidor the site the app loads (`server.url` of the Capacitor configuration)
      * @return `/c/<ref>` or `/i/<token>`, rebuilt from what was checked, or null if the
-     *     Intent is not a VIEW of one of those pages of the site: `https`, the site's host
-     *     in any case (hosts have none), no user and no port, not even `:443`, as on iOS
-     *     (a site with a port, a development server, takes no links). One trailing slash,
+     *     Intent is not a VIEW of one of those pages of the site: `https`, an authority
+     *     that is the site's host alone, in any case (hosts have none): no user and no
+     *     port, not even `:443`, an empty or an overflowing one, as on iOS (a site with a
+     *     port, a development server, takes no links). One trailing slash,
      *     the query and the fragment are dropped
      */
     static String de(Intent intent, String servidor) {
@@ -47,15 +48,18 @@ final class EnlaceDeLaWeb {
         }
         Uri enlace = intent.getData();
         Uri sitio = VueltaAlSitio.sitioHttps(servidor);
-        if (enlace == null || sitio == null || sitio.getPort() != -1) {
+        if (enlace == null || sitio == null) {
             return null;
         }
-        boolean delSitio =
-            "https".equals(enlace.getScheme()) &&
-            enlace.getUserInfo() == null &&
-            enlace.getPort() == -1 &&
-            sitio.getHost() != null &&
-            sitio.getHost().equalsIgnoreCase(enlace.getHost());
+        // Both authorities are the host alone, compared as written but for its case: no
+        // user and no port of any kind (`getPort` reads -1 for an empty, overflowing or
+        // unreadable one, so it is not trusted)
+        String host = sitio.getHost();
+        if (host == null || !host.equals(sitio.getEncodedAuthority())) {
+            return null;
+        }
+        String autoridad = enlace.getEncodedAuthority();
+        boolean delSitio = "https".equals(enlace.getScheme()) && autoridad != null && autoridad.equalsIgnoreCase(host);
         String camino = enlace.getEncodedPath();
         if (!delSitio || camino == null) {
             return null;

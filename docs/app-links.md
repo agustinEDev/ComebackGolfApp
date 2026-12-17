@@ -73,7 +73,11 @@ Any app or page can open one of these links: at worst, a public page of Comeback
   link is never a tap: a VIEW with an address never has its `route` extra read (the link
   wins, also over Chrome's extras).
   A link replayed from the recent apps, or the starting Intent of a recreated activity, is
-  not followed again.
+  not followed again. A link the web app has not taken yet is kept in the saved state and
+  handed over once more after a recreation; once the web app listens (Capacitor has then
+  handed over all it kept), it is dropped.
+- The authority must be the site's host alone: `getPort()` reads -1 for an empty or
+  overflowing port, so it is not trusted.
 - `asset_statements` names the site back, so Chrome can answer the web's
   `getInstalledRelatedApps` (its manifest lists the app in `related_applications`).
 

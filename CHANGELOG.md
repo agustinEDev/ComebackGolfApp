@@ -15,7 +15,7 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
   platforms: https, no user, no port, the host in any case, the web's exact token shapes, one
   trailing slash dropped), reaches the web app as a tapped notification's (`avisoTocado`),
   which it already follows; also when the link opens a closed app, and not again when
-  Android recreates the activity. A link the rule refuses leaves the app where it is. A link
+  Android recreates the activity. A link the rule refuses leaves the app where it is; one the web app has not taken yet survives an Android recreation, once. A link
   is never a tapped notification: its `route` extra is not read. Publication order in
   [docs/app-links.md](docs/app-links.md): web release and Worker, Apple's CDN, then review. iOS listens to Capacitor's scene notifications (also the Smart App Banner's
   «Abrir»). Android names the site back (`asset_statements`), so Chrome can tell the web the

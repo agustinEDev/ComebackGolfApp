@@ -16,6 +16,13 @@ public class MainActivity extends BridgeActivity {
     private boolean recreada;
     /** While the bridge is created: it passes the starting Intent to onNewIntent */
     private boolean creando;
+    /**
+     * The route of the last link handed to the web app, kept in the saved state while the
+     * web app has not listened yet: Capacitor keeps it in the plugin, which a recreation
+     * replaces. Handed over again once after a recreation, never once it was taken
+     */
+    private String enlacePendiente;
+    private static final String ENLACE_PENDIENTE = "enlacePendiente";
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -43,6 +50,15 @@ public class MainActivity extends BridgeActivity {
         creando = true;
         super.onCreate(savedInstanceState);
         creando = false;
+        // A link the web app had not taken before the recreation: once more, to the new
+        // plugin. Checked again, as any route the plugin takes
+        if (bridge != null && recreada) {
+            String guardado = savedInstanceState.getString(ENLACE_PENDIENTE);
+            if (AvisoTocado.esRuta(guardado)) {
+                enlacePendiente = guardado;
+                avisaDelToque(guardado);
+            }
+        }
 
         // Without a working system WebView, Capacitor shows its «no WebView» screen and
         // creates no bridge: there is nothing to harden, and that screen must stay
@@ -115,6 +131,7 @@ public class MainActivity extends BridgeActivity {
         if (enlace != null) {
             if (!(creando && recreada)) {
                 avisaDelToque(enlace);
+                enlacePendiente = enlace;
             }
             return;
         }
@@ -127,6 +144,24 @@ public class MainActivity extends BridgeActivity {
         if (deApple != null && SalidaAApple.dejaPasar(this, Uri.parse(deApple).getQueryParameter("state"))) {
             bridge.getWebView().loadUrl(deApple);
         }
+    }
+
+    /**
+     * Only a link the web app has not taken yet survives a recreation: once the web app
+     * listens, Capacitor has handed over everything it kept
+     */
+    @Override
+    public void onSaveInstanceState(Bundle estado) {
+        super.onSaveInstanceState(estado);
+        if (enlacePendiente == null || bridge == null) {
+            return;
+        }
+        PluginHandle avisos = bridge.getPlugin("AvisosDelMovil");
+        if (avisos == null || ((AvisosDelMovilPlugin) avisos.getInstance()).escuchaLaWeb()) {
+            enlacePendiente = null;
+            return;
+        }
+        estado.putString(ENLACE_PENDIENTE, enlacePendiente);
     }
 
     /** The route of a tapped notification, to the plugin that tells the web app. */

@@ -42,6 +42,9 @@ import org.robolectric.shadows.ShadowWebView;
  *        | no data                                         | browser)
  *   E6   | replayed from the recent apps                   | none
  *   E7   | the activity recreated (saved state)            | none
+ *   E9   | recreated before the web listened               | the pending link, once, when
+ *        |                                                 | it listens
+ *   E10  | recreated after the web got it                  | none again
  *   E8   | a link that also carries a `route` extra, or    | the link: the extra is not
  *        | Chrome's extras (browser_fallback_url)          | even read
  */
@@ -109,6 +112,9 @@ public class EnlaceDeLaWebTest {
             "http://www.comebackgolf.com/c/" + REF,
             "https://www.comebackgolf.com:8443/c/" + REF,
             "https://www.comebackgolf.com:443/c/" + REF,
+            "https://www.comebackgolf.com:99999/c/" + REF,
+            "https://www.comebackgolf.com:/c/" + REF,
+            "https://www.comebackgolf.com:abc/c/" + REF,
             "https://u@www.comebackgolf.com/c/" + REF,
             "comebackgolf://c/" + REF,
         }) {
@@ -118,6 +124,9 @@ public class EnlaceDeLaWebTest {
         // A site with a port (a development server) takes no links, with or without it
         assertNull(EnlaceDeLaWeb.de(enlace("https://localhost:8443/c/" + REF), "https://localhost:8443"));
         assertNull(EnlaceDeLaWeb.de(enlace("https://localhost/c/" + REF), "https://localhost:8443"));
+        // Nor a site whose authority carries any port, also an empty or overflowing one
+        assertNull(EnlaceDeLaWeb.de(enlace(SITIO + "/c/" + REF), "https://www.comebackgolf.com:"));
+        assertNull(EnlaceDeLaWeb.de(enlace(SITIO + "/c/" + REF), "https://www.comebackgolf.com:99999"));
         // Nor a site written with a user
         assertNull(EnlaceDeLaWeb.de(enlace(SITIO + "/c/" + REF), "https://u@www.comebackgolf.com"));
         assertNull(EnlaceDeLaWeb.de(enlace("http://www.comebackgolf.com/c/" + REF), "http://www.comebackgolf.com"));
@@ -247,5 +256,51 @@ public class EnlaceDeLaWebTest {
         HiloDeLosPlugins.drena(controlador.get().getBridge());
 
         assertEquals("/i/" + TOKEN, ruta(oyente));
+    }
+
+    @Test
+    public void unEnlaceSinEntregarSobreviveAUnaRecreacionYLlegaUnaVez() {
+        ActivityController<MainActivity> controlador =
+            Robolectric.buildActivity(MainActivity.class, enlace(SITIO + "/c/" + REF)).setup();
+        HiloDeLosPlugins.drena(controlador.get().getBridge());
+
+        controlador.recreate();
+        PluginCall oyente = oyente();
+        escucha(controlador.get(), oyente);
+
+        assertEquals("/c/" + REF, ruta(oyente));
+    }
+
+    @Test
+    public void unEnlaceYaEntregadoNoSeRepiteTrasRecrear() {
+        ActivityController<MainActivity> controlador = Robolectric.buildActivity(MainActivity.class).setup();
+        PluginCall antes = oyente();
+        escucha(controlador.get(), antes);
+        controlador.newIntent(enlace(SITIO + "/i/" + TOKEN));
+        HiloDeLosPlugins.drena(controlador.get().getBridge());
+        assertEquals("/i/" + TOKEN, ruta(antes));
+
+        controlador.recreate();
+        PluginCall despues = oyente();
+        escucha(controlador.get(), despues);
+
+        verify(despues, never()).resolve(any());
+    }
+
+    @Test
+    public void unEnlaceEntregadoTrasLaRecreacionNoSeRepiteEnLaSiguiente() {
+        ActivityController<MainActivity> controlador =
+            Robolectric.buildActivity(MainActivity.class, enlace(SITIO + "/c/" + REF)).setup();
+        HiloDeLosPlugins.drena(controlador.get().getBridge());
+        controlador.recreate();
+        PluginCall primero = oyente();
+        escucha(controlador.get(), primero);
+        assertEquals("/c/" + REF, ruta(primero));
+
+        controlador.recreate();
+        PluginCall segundo = oyente();
+        escucha(controlador.get(), segundo);
+
+        verify(segundo, never()).resolve(any());
     }
 }
