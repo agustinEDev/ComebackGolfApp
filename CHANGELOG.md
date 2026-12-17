@@ -31,9 +31,14 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
   (a popover anchored at the bottom on an iPad), the image in a folder of the caches removed
   when the sheet closes, `compartido` or `cancelado`. Android: a chooser with `ACTION_SEND`,
   the image through the FileProvider (`cache/compartir/`) readable only by the app picked;
-  Android cannot tell a cancelled share, so it answers `compartido` once the chooser opens,
-  and the file stays in the cache until the next share or start (WhatsApp reads it when the
-  message is sent). `CompartirDelMovil` reaches the iOS bridge (`PuertaDelPuente`).
+  Android cannot tell a cancelled share, so it answers `compartido` once the chooser opens;
+  each share writes a file of its own and only the last three stay in the cache, none past a
+  start (WhatsApp reads it when the message is sent). Both platforms check the same way (the
+  message limit in code points, the host in any case, strict base64), share the link rebuilt
+  from the site, write the image off the main thread and answer once: an extension cancelled
+  inside the iOS sheet leaves it open, and a view with no window, a chooser that cannot open
+  or a file that cannot be written is `fallo`, never a crash. `CompartirDelMovil` reaches the
+  iOS bridge (`PuertaDelPuente`).
 
 ### Changed
 

@@ -54,6 +54,12 @@ import org.robolectric.shadows.ShadowWebView;
  *   S6   | what an earlier share left in the cache           | removed (at start and before
  *        |                                                  | each share)
  *   S7   | Android cannot tell a cancelled chooser           | {compartido} once it opens
+ *   S8   | each share                                        | a file of its own (another URI);
+ *        |                                                  | only the last 3 kept (DECISIÓN)
+ *   S9   | the host in capitals                              | taken; the text carries the
+ *        |                                                  | link rebuilt from the site
+ *   S10  | the chooser cannot open, or the file cannot be    | rejected «fallo», never a crash,
+ *        | written                                           | and the next call is taken
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(shadows = ShadowServiceWorkerController.class)
@@ -132,6 +138,8 @@ public class CompartirDelMovilPluginTest {
             "https://www.comebackgolf.com/c/AbCdEfGhIjKlMnOpQrStUvWxYz012-_9?x=1",
             "https://www.comebackgolf.com/i/AbCdEfGhIjKlMnOpQrSt-_.AbCdEfGhIjKlMnOpQrSt-_",
             "https://www.comebackgolf.com:443/c/AbCdEfGhIjKlMnOpQrStUvWxYz012-_9",
+            "https://u@www.comebackgolf.com/c/AbCdEfGhIjKlMnOpQrStUvWxYz012-_9",
+            "https://www.comebackgolf.com/c/AbCdEfGhIjKlMnOpQrStUvWxYz012-_9#x",
             " " + URL,
             7,
             null,
@@ -141,7 +149,9 @@ public class CompartirDelMovilPluginTest {
         assertNull(PeticionDeCompartir.de(null, "Mira", URL, null));
         assertNull(PeticionDeCompartir.de(null, "Mira", URL, "https://www.comebackgolf.com:8443"));
         assertNotNull(PeticionDeCompartir.de(null, "a".repeat(1000), URL, SITIO));
-        for (Object mensaje : new Object[] { "a".repeat(1001), "", null, 7 }) {
+        // The limit counts code points, as iOS counts scalars: 👍🏽 is two
+        assertNotNull(PeticionDeCompartir.de(null, "👍🏽".repeat(500), URL, SITIO));
+        for (Object mensaje : new Object[] { "a".repeat(1001), "👍🏽".repeat(501), "", null, 7 }) {
             assertNull(String.valueOf(mensaje), PeticionDeCompartir.de(null, mensaje, URL, SITIO));
         }
     }
@@ -149,7 +159,9 @@ public class CompartirDelMovilPluginTest {
     @Test
     public void soloUnPngDeComoMucho3MegasEnBase64() {
         assertEquals(3 * 1024 * 1024, PeticionDeCompartir.TOPE_DE_LA_IMAGEN);
-        for (Object imagen : new Object[] { 7, "", "no es base64!", enBase64("GIF89a".getBytes()), enBase64("GIF89a\0\0\0\0\0\0".getBytes()), enBase64(Arrays.copyOf(PNG, 7)) }) {
+        String png = enBase64(PNG);
+        for (Object imagen : new Object[] { 7, "", "no es base64!", png.substring(0, 4) + "!" + png.substring(4),
+            png.substring(0, 4) + "\n" + png.substring(4), png.substring(1), enBase64("GIF89a".getBytes()), enBase64("GIF89a\0\0\0\0\0\0".getBytes()), enBase64(Arrays.copyOf(PNG, 7)) }) {
             assertNull(String.valueOf(imagen), PeticionDeCompartir.de(imagen, "Mira", URL, SITIO));
         }
         byte[] justa = Arrays.copyOf(PNG, PeticionDeCompartir.TOPE_DE_LA_IMAGEN);
@@ -170,11 +182,12 @@ public class CompartirDelMovilPluginTest {
         assertEquals("image/png", envio.getType());
         assertEquals("Mira " + URL, envio.getStringExtra(Intent.EXTRA_TEXT));
         Uri imagen = envio.getParcelableExtra(Intent.EXTRA_STREAM);
-        assertEquals("content://com.comebackgolf.app.fileprovider/compartir/comebackgolf.png", imagen.toString());
+        assertTrue(imagen.toString(), imagen.toString().matches(
+            "content://com\\.comebackgolf\\.app\\.fileprovider/compartir/comebackgolf-[0-9a-f-]{36}\\.png"));
         assertEquals(imagen, envio.getClipData().getItemAt(0).getUri());
         assertTrue((envio.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0);
         assertFalse((envio.getFlags() & Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0);
-        assertArrayEquals(PNG, Files.readAllBytes(new File(carpeta(), "comebackgolf.png").toPath()));
+        assertArrayEquals(PNG, Files.readAllBytes(new File(carpeta(), imagen.getLastPathSegment()).toPath()));
         assertEquals("compartido", resultado(call));
     }
 
@@ -215,22 +228,96 @@ public class CompartirDelMovilPluginTest {
     }
 
     @Test
-    public void loQueDejoOtraVezSeBorraAntesDeCompartir() throws IOException {
-        File viejo = new File(carpeta(), "viejo.png");
+    public void elHostEnMayusculasValeYElEnlaceSeRehace() {
+        PeticionDeCompartir hecha = PeticionDeCompartir.de(null, "Mira", "https://WWW.ComebackGolf.com/c/AbCdEfGhIjKlMnOpQrStUvWxYz012-_9", SITIO);
+        assertEquals("Mira " + URL, hecha.texto);
+    }
+
+    @Test
+    public void cadaCompartirSuFicheroYSoloSeGuardanLosTresUltimos() throws IOException {
         carpeta().mkdirs();
-        try (FileOutputStream salida = new FileOutputStream(viejo)) {
-            salida.write(PNG);
+        for (int i = 0; i < 4; i++) {
+            File viejo = new File(carpeta(), "viejo" + i + ".png");
+            try (FileOutputStream salida = new FileOutputStream(viejo)) {
+                salida.write(PNG);
+            }
+            viejo.setLastModified(1_000_000L * (i + 1));
         }
 
-        comparte(llamada(enBase64(PNG), "Mira", URL));
+        Uri primera = comparte(llamada(enBase64(PNG), "Mira", URL)).<Intent>getParcelableExtra(Intent.EXTRA_INTENT).getParcelableExtra(Intent.EXTRA_STREAM);
 
-        assertFalse(viejo.exists());
-        assertTrue(new File(carpeta(), "comebackgolf.png").exists());
+        java.util.Set<String> quedan = new java.util.TreeSet<>(Arrays.asList(carpeta().list()));
+        assertEquals(new java.util.TreeSet<>(Arrays.asList("viejo2.png", "viejo3.png", primera.getLastPathSegment())), quedan);
+        controlador.pause().resume();
+        Uri segunda = comparte(llamada(enBase64(PNG), "Mira", URL)).<Intent>getParcelableExtra(Intent.EXTRA_INTENT).getParcelableExtra(Intent.EXTRA_STREAM);
+        assertFalse(primera.equals(segunda));
+        assertEquals(3, carpeta().list().length);
+    }
+
+    @Test
+    public void conLaHojaAbiertaOtraConImagenNiSeEscribe() {
+        comparte(llamada(enBase64(PNG), "Mira", URL));
+        PluginCall segunda = llamada(enBase64(PNG), "Mira", URL);
+
+        assertNull(comparte(segunda));
+
+        verify(segunda).reject(anyString(), org.mockito.ArgumentMatchers.eq("fallo"));
+        assertEquals(1, carpeta().list().length);
+    }
+
+    @Test
+    public void siElSelectorNoSePuedeAbrirFallaSinRomperYSigue() {
+        CompartirDelMovilPlugin espia = org.mockito.Mockito.spy(plugin);
+        org.mockito.Mockito.doThrow(new android.content.ActivityNotFoundException("ninguna"))
+            .when(espia).abreElSelector(any());
+        PluginCall call = llamada(enBase64(PNG), "Mira", URL);
+
+        espia.comparte(call);
+        ShadowLooper.idleMainLooper();
+
+        verify(call).reject(anyString(), org.mockito.ArgumentMatchers.eq("fallo"));
+        verify(call, never()).resolve(any());
+        PluginCall otra = llamada(null, "Mira", URL);
+        assertNotNull(comparte(otra));
+        assertEquals("compartido", resultado(otra));
+    }
+
+    @Test
+    public void siElProveedorNoDaDireccionFallaSinRomper() {
+        PluginCall call = llamada(enBase64(PNG), "Mira", URL);
+        try (org.mockito.MockedStatic<androidx.core.content.FileProvider> proveedor =
+            org.mockito.Mockito.mockStatic(androidx.core.content.FileProvider.class)) {
+            proveedor
+                .when(() -> androidx.core.content.FileProvider.getUriForFile(any(), anyString(), any(File.class)))
+                .thenThrow(new IllegalArgumentException("fuera de sus carpetas"));
+
+            assertNull(comparte(call));
+        }
+
+        verify(call).reject(anyString(), org.mockito.ArgumentMatchers.eq("fallo"));
+        // The file it could not hand over is not left behind
+        assertEquals(0, carpeta().list().length);
+    }
+
+    @Test
+    public void siNoSePuedeEscribirFallaSinRomperYSigue() throws IOException {
+        // Where the folder should be, a file: nothing can be written
+        carpeta().delete();
+        try (FileOutputStream salida = new FileOutputStream(carpeta())) {
+            salida.write(1);
+        }
+        PluginCall call = llamada(enBase64(PNG), "Mira", URL);
+
+        assertNull(comparte(call));
+
+        verify(call).reject(anyString(), org.mockito.ArgumentMatchers.eq("fallo"));
+        PluginCall otra = llamada(null, "Mira", URL);
+        assertNotNull(comparte(otra));
     }
 
     @Test
     public void alArrancarSeBorraLoQueQuedo() throws IOException {
-        File viejo = new File(carpeta(), "comebackgolf.png");
+        File viejo = new File(carpeta(), "comebackgolf-viejo.png");
         carpeta().mkdirs();
         try (FileOutputStream salida = new FileOutputStream(viejo)) {
             salida.write(PNG);

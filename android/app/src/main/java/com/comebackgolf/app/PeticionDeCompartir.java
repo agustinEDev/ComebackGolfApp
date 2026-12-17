@@ -26,7 +26,11 @@ final class PeticionDeCompartir {
     /** The first bytes of every PNG */
     private static final byte[] FIRMA_PNG = { (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
 
-    private static final Pattern REFERENCIA = Pattern.compile(EnlaceDeLaWeb.FORMA_DEL_COMPARTIDO);
+    /** The path of a share: `/c/` and its reference, the web's shape */
+    private static final Pattern CAMINO = Pattern.compile("/c/" + EnlaceDeLaWeb.FORMA_DEL_COMPARTIDO);
+
+    /** Strict base64: whole groups of four of its alphabet, padding only at the end */
+    private static final Pattern BASE64 = Pattern.compile("(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?");
 
     /** The PNG, or null to share only the text */
     final byte[] imagen;
@@ -46,26 +50,29 @@ final class PeticionDeCompartir {
      * @return what to share, or null if anything is not what the web app sends
      */
     static PeticionDeCompartir de(Object imagen, Object mensaje, Object url, String servidor) {
-        if (!(url instanceof String) || !esElEnlaceDeUnCompartido((String) url, servidor)) {
-            return null;
-        }
-        if (!(mensaje instanceof String)) {
+        String enlace = enlaceDeUnCompartido(url, servidor);
+        if (enlace == null || !(mensaje instanceof String)) {
             return null;
         }
         String texto = (String) mensaje;
         if (texto.isEmpty() || texto.codePointCount(0, texto.length()) > LARGO_MAXIMO_DEL_MENSAJE) {
             return null;
         }
-        texto = texto + " " + url;
+        // With the link rebuilt from what was checked, never the text received
+        texto = texto + " " + enlace;
         if (imagen == null || imagen == JSONObject.NULL) {
             return new PeticionDeCompartir(null, texto);
         }
-        if (!(imagen instanceof String) || ((String) imagen).length() > LARGO_MAXIMO_EN_BASE64) {
+        if (!(imagen instanceof String)) {
+            return null;
+        }
+        String enBase64 = (String) imagen;
+        if (enBase64.length() > LARGO_MAXIMO_EN_BASE64 || !BASE64.matcher(enBase64).matches()) {
             return null;
         }
         byte[] png;
         try {
-            png = Base64.decode((String) imagen, Base64.NO_WRAP);
+            png = Base64.decode(enBase64, Base64.NO_WRAP);
         } catch (IllegalArgumentException noEsBase64) {
             return null;
         }
@@ -78,13 +85,26 @@ final class PeticionDeCompartir {
         return new PeticionDeCompartir(png, texto);
     }
 
-    /** The site's host alone as its authority (no user, no port), as EnlaceDeLaWeb */
-    private static boolean esElEnlaceDeUnCompartido(String url, String servidor) {
-        Uri sitio = VueltaAlSitio.sitioHttps(servidor);
-        if (sitio == null || sitio.getHost() == null || !sitio.getHost().equals(sitio.getEncodedAuthority())) {
-            return false;
+    /**
+     * The link of a share of the site, rebuilt: https, the site's host alone in any case
+     * (as EnlaceDeLaWeb), no query, no fragment, the path exactly `/c/<reference>`
+     */
+    private static String enlaceDeUnCompartido(Object url, String servidor) {
+        String host = VueltaAlSitio.hostSolo(servidor);
+        if (!(url instanceof String) || host == null) {
+            return null;
         }
-        String prefijo = "https://" + sitio.getHost() + "/c/";
-        return url.startsWith(prefijo) && REFERENCIA.matcher(url.substring(prefijo.length())).matches();
+        Uri enlace = Uri.parse((String) url);
+        String autoridad = enlace.getEncodedAuthority();
+        String camino = enlace.getEncodedPath();
+        boolean vale =
+            "https".equals(enlace.getScheme()) &&
+            autoridad != null &&
+            autoridad.equalsIgnoreCase(host) &&
+            enlace.getEncodedQuery() == null &&
+            enlace.getEncodedFragment() == null &&
+            camino != null &&
+            CAMINO.matcher(camino).matches();
+        return vale ? "https://" + host + camino : null;
     }
 }

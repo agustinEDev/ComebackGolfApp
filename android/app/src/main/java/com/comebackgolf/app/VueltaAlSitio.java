@@ -63,6 +63,23 @@ final class VueltaAlSitio {
     }
 
     /**
+     * The site's host, if its authority is the host alone: no user and no port of any
+     * kind (`getPort` reads -1 for an empty or overflowing one, so it is not trusted).
+     * What the links and the share sheet take (EnlaceDeLaWeb, PeticionDeCompartir).
+     *
+     * @param servidor `server.url` of the Capacitor configuration
+     * @return the host, or null
+     */
+    static String hostSolo(String servidor) {
+        Uri sitio = sitioHttps(servidor);
+        if (sitio == null) {
+            return null;
+        }
+        String host = sitio.getHost();
+        return host != null && host.equals(sitio.getEncodedAuthority()) ? host : null;
+    }
+
+    /**
      * Built again from what was checked, so what loads is that site and that path
      * whatever the text of the Intent was; only the query is the sender's. No
      * fragment: nothing of the flow travels in it.

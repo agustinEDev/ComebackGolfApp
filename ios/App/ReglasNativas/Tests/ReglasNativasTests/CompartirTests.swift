@@ -14,6 +14,13 @@ import XCTest
    C5   | image not a string, not base64, not a PNG, or over  | nil
         | 3 MB once decoded                                   |
    C6   | the sheet closes after sharing / without            | compartido / cancelado
+   C7   | the host in capitals                                | taken; the text carries the
+        |                                                     | link rebuilt from the site
+   C8   | a message of 1000 scalars in fewer characters       | the limit counts scalars, as
+        |                                                     | Android counts code points
+   C9   | a site with a port                                  | nil
+   C10  | an extension cancelled inside the sheet             | the sheet is still open: not
+        | (activity type, not completed)                      | closed, nothing answered
  */
 final class CompartirTests: XCTestCase {
 
@@ -76,6 +83,30 @@ final class CompartirTests: XCTestCase {
         XCTAssertEqual(peticion(imagen: justa.base64EncodedString())?.imagen?.count, Compartir.topeDeLaImagen)
         justa.append(0)
         XCTAssertNil(peticion(imagen: justa.base64EncodedString()))
+    }
+
+    func testTheHostInCapitalsAndTheLinkRebuilt() {
+        let hecha = peticion(url: "https://WWW.ComebackGolf.com/c/AbCdEfGhIjKlMnOpQrStUvWxYz012-_9")
+        XCTAssertEqual(hecha?.texto, "Mira \(url)")
+    }
+
+    func testTheMessageLimitCountsScalars() {
+        // 👍🏽 is one character and two scalars
+        XCTAssertNotNil(peticion(mensaje: String(repeating: "👍🏽", count: 500)))
+        XCTAssertNil(peticion(mensaje: String(repeating: "👍🏽", count: 501)))
+    }
+
+    func testASiteWithAPortSharesNothing() {
+        let conPuerto = Sitio(URL(string: "https://www.comebackgolf.com:8443"))
+        XCTAssertNil(Compartir.peticion(imagen: nil, mensaje: "Mira", url: url, sitio: conPuerto))
+    }
+
+    func testTheSheetClosesOnlyWhenItIsGone() {
+        XCTAssertTrue(Compartir.seCerro(actividad: nil, completado: false))
+        XCTAssertTrue(Compartir.seCerro(actividad: nil, completado: true))
+        XCTAssertTrue(Compartir.seCerro(actividad: "net.whatsapp.WhatsApp.ShareExtension", completado: true))
+        // Cancelled inside an extension: back to the sheet, still open
+        XCTAssertFalse(Compartir.seCerro(actividad: "net.whatsapp.WhatsApp.ShareExtension", completado: false))
     }
 
     func testWhatTheSheetAnswers() {

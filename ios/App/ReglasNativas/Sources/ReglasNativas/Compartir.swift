@@ -42,15 +42,15 @@ public enum Compartir {
     public static func peticion(imagen: Any?, mensaje: Any?, url: Any?, sitio: Sitio?) -> LoQueSeComparte? {
         guard
             let sitio,
-            let url = url as? String,
-            esElEnlaceDeUnCompartido(url, sitio: sitio),
+            let enlace = enlaceDeUnCompartido(url, sitio: sitio),
             let mensaje = mensaje as? String,
             !mensaje.isEmpty,
-            mensaje.count <= largoMaximoDelMensaje
+            mensaje.unicodeScalars.count <= largoMaximoDelMensaje
         else {
             return nil
         }
-        let texto = "\(mensaje) \(url)"
+        // With the link rebuilt from what was checked, never the text received
+        let texto = "\(mensaje) \(enlace)"
         if imagen == nil || imagen is NSNull {
             return LoQueSeComparte(imagen: nil, texto: texto)
         }
@@ -66,16 +66,44 @@ public enum Compartir {
         return LoQueSeComparte(imagen: png, texto: texto)
     }
 
+    /**
+     Whether the sheet is gone: closed, or done through an activity. An activity cancelled
+     inside the sheet (an extension the person backed out of) leaves it open
+     */
+    public static func seCerro(actividad: String?, completado: Bool) -> Bool {
+        actividad == nil || completado
+    }
+
     /// What the web app is answered when the sheet closes
     public static func resultado(completado: Bool) -> String {
         completado ? "compartido" : "cancelado"
     }
 
-    private static func esElEnlaceDeUnCompartido(_ url: String, sitio: Sitio) -> Bool {
-        let prefijo = "https://\(sitio.host)/c/"
-        guard url.hasPrefix(prefijo) else {
-            return false
+    /**
+     The link of a share of the site, rebuilt: the site's own check (`Sitio.esSuya`: https,
+     no user, no port) with the host in any case, as `EnlaceDeLaWeb`; no query, no
+     fragment, and the path exactly `/c/<reference>`
+     */
+    private static func enlaceDeUnCompartido(_ url: Any?, sitio: Sitio) -> String? {
+        guard
+            let url = url as? String,
+            var partes = URLComponents(string: url),
+            partes.percentEncodedHost?.lowercased() == sitio.host,
+            partes.percentEncodedQuery == nil,
+            partes.percentEncodedFragment == nil
+        else {
+            return nil
         }
-        return (try? referencia.wholeMatch(in: url.dropFirst(prefijo.count))) != nil
+        partes.percentEncodedHost = sitio.host
+        let prefijo = "/c/"
+        let camino = partes.percentEncodedPath
+        guard
+            sitio.esSuya(partes),
+            camino.hasPrefix(prefijo),
+            (try? referencia.wholeMatch(in: camino.dropFirst(prefijo.count))) != nil
+        else {
+            return nil
+        }
+        return "https://\(sitio.host)\(camino)"
     }
 }
