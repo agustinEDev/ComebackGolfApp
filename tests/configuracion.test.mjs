@@ -114,9 +114,12 @@ test('the FileProvider only shares the cache and the camera photos', () => {
   const elementos = [
     ...rutas.matchAll(/<([a-z-]+-path)\b[^>]*\bpath="([^"]*)"/g),
   ].map((m) => `${m[1]} ${m[2]}`);
-  // The camera of the WebView's file picker writes to getExternalFilesDir(Pictures)
+  // The camera of the WebView's file picker writes to getExternalFilesDir(Pictures);
+  // the image of a share goes to a folder of the cache, named for its address
+  // (CompartirDelMovil)
   assert.deepEqual(elementos, [
     'cache-path .',
+    'cache-path compartir/',
     'external-files-path Pictures/',
   ]);
   assert.match(manifiesto, /<provider[\s\S]*?android:exported="false"/);
@@ -680,6 +683,7 @@ test('the system bars and the notifications plugins are the only ones of ours wi
   assert.deepEqual(conMetodos, [
     'AvisosDelMovilPlugin.java',
     'BarrasDelSistemaPlugin.java',
+    'CompartirDelMovilPlugin.java',
   ]);
 });
 
@@ -1216,6 +1220,7 @@ test('iOS: our plugins are registered on the bridge before the first page loads'
     'EntrarConApplePlugin',
     'BarrasDelSistemaPlugin',
     'AvisosDelMovilPlugin',
+    'CompartirDelMovilPlugin',
   ]) {
     assert.match(
       alCargar,
@@ -1304,7 +1309,7 @@ test('iOS: the bridge only reaches the plugins the web app uses, by name', () =>
   // not class names, not Cordova
   assert.match(
     puerta,
-    /static let permitidos: Set<String> = \["AvisosDelMovil", "BarrasDelSistema", "Console", "EntrarConApple"\]/,
+    /static let permitidos: Set<String> = \["AvisosDelMovil", "BarrasDelSistema", "CompartirDelMovil", "Console", "EntrarConApple"\]/,
   );
   assert.equal(
     pluginSwift(lee(`${IOS}/EntrarConApplePlugin.swift`)).nombre,
@@ -2062,4 +2067,76 @@ test('push: the versions that bring it, iOS 1.2 (3) and Android 1.2 (3)', () => 
   assert.deepEqual(ajustes('CURRENT_PROJECT_VERSION'), ['3', '3']);
   assert.match(GRADLE_APP, /versionCode 3\n/);
   assert.match(GRADLE_APP, /versionName "1\.2"\n/);
+});
+
+// The native share sheet (app 1.3, web ADR-020): the plugin `CompartirDelMovil`, with the
+// web app's contract (web `compartirDelMovil.js`) on both platforms
+
+test('share: the plugin exposes only comparte, on both platforms, registered before the bridge starts', () => {
+  const java = lee(`${PAQUETE}/CompartirDelMovilPlugin.java`);
+  const swift = lee(`${IOS}/CompartirDelMovilPlugin.swift`);
+  assert.equal(nombreJava(java), 'CompartirDelMovil');
+  assert.deepEqual(metodos(java), ['comparte']);
+  assert.deepEqual(pluginSwift(swift), {
+    nombre: 'CompartirDelMovil',
+    metodos: ['comparte'],
+  });
+  const actividad = lee(`${PAQUETE}/MainActivity.java`);
+  const registro = actividad.indexOf(
+    'registerPlugin(CompartirDelMovilPlugin.class)',
+  );
+  assert.ok(registro > -1 && registro < actividad.indexOf('super.onCreate'));
+  assert.match(
+    lee(`${IOS}/MainViewController.swift`),
+    /registerPluginInstance\(CompartirDelMovilPlugin\(\)\)/,
+  );
+  assert.match(
+    proyecto,
+    /\/\* CompartirDelMovilPlugin\.swift in Sources \*\/,/,
+  );
+});
+
+test('share: iOS checks the request first, one sheet at a time, anchored on an iPad, the file removed on closing', () => {
+  const swift = lee(`${IOS}/CompartirDelMovilPlugin.swift`);
+  assert.match(
+    swift,
+    /Compartir\.peticion\(\s*imagen: call\.options\["imagen"\],\s*mensaje: call\.options\["mensaje"\],\s*url: call\.options\["url"\],\s*sitio: Sitio\(bridge\?\.config\.serverURL\)\s*\)/,
+  );
+  assert.match(
+    swift,
+    /UIActivityViewController\(activityItems: elementos, applicationActivities: nil\)/,
+  );
+  assert.match(
+    swift,
+    /guard !self\.abierta, vista\.presentedViewController == nil else/,
+  );
+  assert.match(swift, /popoverPresentationController/);
+  assert.match(swift, /ancla\.sourceView = vista\.view/);
+  // The temporary folder, in the caches (never backed up), gone once the sheet closes
+  assert.match(swift, /\.cachesDirectory/);
+  assert.match(
+    swift,
+    /completionWithItemsHandler = \{[\s\S]*?FileManager\.default\.removeItem\(at: carpeta\)/,
+  );
+  // Nothing of what is shared is logged
+  assert.doesNotMatch(swift, /\bprint\(|NSLog|os_log|Logger/);
+});
+
+test('share: Android sends the image through the FileProvider, readable only by the app chosen', () => {
+  const java = lee(`${PAQUETE}/CompartirDelMovilPlugin.java`);
+  assert.match(java, /PeticionDeCompartir\.de\(/);
+  assert.match(java, /Intent\.ACTION_SEND/);
+  assert.match(java, /FileProvider\.getUriForFile\(/);
+  assert.match(java, /Intent\.FLAG_GRANT_READ_URI_PERMISSION/);
+  assert.match(java, /Intent\.createChooser\(/);
+  assert.doesNotMatch(java, /Log\.|System\.out/);
+  // The provider is not exported and only grants what is shared
+  assert.match(
+    manifiesto,
+    /android:name="androidx\.core\.content\.FileProvider"[\s\S]*?android:exported="false"[\s\S]*?android:grantUriPermissions="true"/,
+  );
+  assert.match(
+    lee('android/app/src/main/res/xml/file_paths.xml'),
+    /<cache-path name="compartir" path="compartir\/" \/>/,
+  );
 });

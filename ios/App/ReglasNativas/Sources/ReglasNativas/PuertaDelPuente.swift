@@ -16,12 +16,13 @@ public enum PuertaDelPuente {
     /**
      `BarrasDelSistema`, which the web app tells its theme (web `tema.js`),
      `EntrarConApple`, which opens Apple's sign-in sheet (web `appleSignIn.js`),
-     `AvisosDelMovil`, push notifications and the icon number (web `avisosDelMovil.js`), and
+     `AvisosDelMovil`, push notifications and the icon number (web `avisosDelMovil.js`),
+     `CompartirDelMovil`, the system share sheet (web `compartirDelMovil.js`), and
      `Console`, which Capacitor's own bridge script calls to log. Nothing else: not
      `CapacitorHttp`, `CapacitorCookies`, `WebView` or `SystemBars`, which the web
      app does not use, and not `GoogleEnPestana`, which has no method
      */
-    public static let permitidos: Set<String> = ["AvisosDelMovil", "BarrasDelSistema", "Console", "EntrarConApple"]
+    public static let permitidos: Set<String> = ["AvisosDelMovil", "BarrasDelSistema", "CompartirDelMovil", "Console", "EntrarConApple"]
 
     /**
      - Parameters:

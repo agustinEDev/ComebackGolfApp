@@ -208,7 +208,7 @@ final class PuertaDelPuenteTests: XCTestCase {
         XCTAssertTrue(PuertaDelPuente.deja(tipo: "message", plugin: "Console"))
         XCTAssertTrue(PuertaDelPuente.deja(tipo: "message", plugin: "EntrarConApple"))
         XCTAssertTrue(PuertaDelPuente.deja(tipo: "message", plugin: "AvisosDelMovil"))
-        XCTAssertEqual(PuertaDelPuente.permitidos, ["AvisosDelMovil", "BarrasDelSistema", "Console", "EntrarConApple"])
+        XCTAssertEqual(PuertaDelPuente.permitidos, ["AvisosDelMovil", "BarrasDelSistema", "CompartirDelMovil", "Console", "EntrarConApple"])
     }
 
     func testNoPluginIsReachedByItsClassNameOrAnyOtherName() {
