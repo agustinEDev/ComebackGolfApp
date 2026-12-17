@@ -1,7 +1,10 @@
 # R8 rules of the app (release build). Every library brings its own (Capacitor keeps
 # every Plugin subclass and its annotated methods; Firebase, AndroidX and the
 # FileProvider theirs; the manifest keeps its activity, service and provider). These
-# are the app's, each with why.
+# are the app's, each with why. Some repeat what Capacitor's rules or AGP's defaults
+# already keep (our plugins, the annotations, the JavaScript interface): on purpose,
+# as defence in depth, so a change upstream cannot drop them. The CI checks the
+# result (.github/scripts/comprobar_r8.py).
 
 # Readable stack traces in Play Console, with the mapping.txt of the build
 -keepattributes SourceFile,LineNumberTable

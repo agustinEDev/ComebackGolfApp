@@ -322,13 +322,15 @@ The script keeps the password in memory, passes it only to the Gradle process th
 checks the bundle with `jarsigner` and compares its certificate with the upload key's.
 Raise `versionCode` before every upload: Play refuses one it has already seen.
 
-The release build runs **R8** (code and resource shrinking, `proguard-rules.pro` with the
-app's own keep rules): Google Play asks for it above 10 MB of DEX. Each build writes
-`android/app/build/outputs/mapping/release/mapping.txt`, which turns the obfuscated names of a
-crash back into ours. It never enters the repository: keep it next to its bundle (for
-example `ComebackGolf-android-<version>-<versionCode>-mapping.txt` beside the `.aab` on the
-Datos disk) and upload it to Play Console with the bundle (App bundle explorer → the version →
-Downloads → ReTrace mapping file).
+The release build runs **R8** (code and resource shrinking, with the app's own keep rules in
+`proguard-rules.pro`); the CI checks after the build that every plugin of the app and the
+bridge's `postMessage` kept their names (`.github/scripts/comprobar_r8.py`). The mapping that
+turns a crash's obfuscated names back into ours travels **inside the bundle**
+(`BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map`), and Play uses it on its
+own. `scripts/firmar-aab.sh` also copies it next to the bundle as
+`ComebackGolf-android-<versionName>-<versionCode>-mapping.txt`: a backup to keep with the
+`.aab` (on the Datos disk), never in the repository. Because it carries the mapping, the `.aab`
+is **never published anywhere but Play**.
 
 ## 🍎 iOS
 

@@ -6,7 +6,6 @@
          by launchers such as the Pixel one, which fit about ten characters -->
     <string name="title_activity_main" translatable="false">Comeback</string>
     <string name="package_name" translatable="false">com.comebackgolf.app</string>
-    <string name="custom_url_scheme" translatable="false">com.comebackgolf.app</string>
     <!-- The notification channels, as the phone's settings show them (CanalDeAvisos).
          Spanish by default, Spain first: Catalan, Galician or Basque fall back to it;
          English in values-en -->

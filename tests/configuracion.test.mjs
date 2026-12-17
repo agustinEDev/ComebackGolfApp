@@ -2230,22 +2230,24 @@ test(
   },
 );
 
-// R8 in the release build (app 1.3): Google Play asks for it above 10 MB of DEX (from
-// 15 Feb 2027), and the app was at 10.1 MB
+// R8 in the release build (app 1.3): the release DEX was 10.1 MB
 
 test('release: R8 shrinks the code and the resources, with the optimizing defaults', () => {
   // The build types, not the signing configs (which also have a `release`)
-  const gradle = lee('android/app/build.gradle').split('buildTypes {')[1];
-  const release = gradle.match(/\n {8}release \{([\s\S]*?)\n {8}\}/)[1];
-  assert.match(release, /\n\s*minifyEnabled true\n/);
-  assert.match(release, /\n\s*shrinkResources true\n/);
+  const tipos = lee('android/app/build.gradle').split('buildTypes {')[1];
+  assert.ok(tipos, 'build.gradle has no buildTypes');
+  const release = tipos.match(/\n {8}release \{([\s\S]*?)\n {8}\}/);
+  assert.ok(release, 'no release build type');
+  assert.match(release[1], /\n\s*minifyEnabled true\n/);
+  assert.match(release[1], /\n\s*shrinkResources true\n/);
   assert.match(
-    release,
+    release[1],
     /proguardFiles getDefaultProguardFile\('proguard-android-optimize\.txt'\), 'proguard-rules\.pro'/,
   );
   // Debug stays as it is: the tests and the debugger see the real names
-  const debug = gradle.match(/\n {8}debug \{([\s\S]*?)\n {8}\}/)[1];
-  assert.doesNotMatch(debug, /minifyEnabled true/);
+  const debug = tipos.match(/\n {8}debug \{([\s\S]*?)\n {8}\}/);
+  assert.ok(debug, 'no debug build type');
+  assert.doesNotMatch(debug[1], /minifyEnabled true|shrinkResources true/);
 });
 
 test('release: the keep rules for what is reached by reflection or from JavaScript', () => {
@@ -2253,7 +2255,7 @@ test('release: the keep rules for what is reached by reflection or from JavaScri
     .split('\n')
     .filter((l) => !l.trim().startsWith('#'))
     .join('\n');
-  // Readable crash reports in Play Console with mapping.txt
+  // Readable crash reports in Play Console
   assert.match(reglas, /-keepattributes SourceFile,LineNumberTable/);
   assert.match(reglas, /-renamesourcefileattribute SourceFile/);
   // Capacitor reads @CapacitorPlugin and @PluginMethod at run time
@@ -2271,6 +2273,48 @@ test('release: the keep rules for what is reached by reflection or from JavaScri
     reglas,
     /-keepclassmembers class \* \{\s*@android\.webkit\.JavascriptInterface <methods>;\s*\}/,
   );
-  // mapping.txt never in the repository
-  assert.match(lee('.gitignore'), /^mapping\.txt$/m);
+  // No mapping file ever in the repository, whatever its name
+  assert.match(lee('.gitignore'), /^\*mapping\*\.txt$/m);
+});
+
+test('release: the CI checks what R8 kept, after building it', () => {
+  const ci = lee('.github/workflows/ci.yml');
+  const compila = ci.indexOf('assembleRelease -PsinFirebase=true');
+  const comprueba = ci.indexOf(
+    'python3 .github/scripts/comprobar_r8.py android/app/build/outputs/mapping/release android/app/src/main/java/com/comebackgolf/app',
+  );
+  assert.ok(compila > -1, 'the CI does not build the release');
+  assert.ok(
+    comprueba > compila,
+    'the CI does not check R8 after the release build',
+  );
+});
+
+test('release: the signing script keeps the mapping next to the bundle, or stops', () => {
+  const script = lee('scripts/firmar-aab.sh');
+  assert.match(
+    script,
+    /mapping="\$raiz\/android\/app\/build\/outputs\/mapping\/release\/mapping\.txt"/,
+  );
+  assert.match(
+    script,
+    /if \[\[ ! -f "\$mapping" \]\]; then\s*echo "No R8 mapping at \$mapping" >&2\s*exit 1/,
+  );
+  assert.match(
+    script,
+    /copia_del_mapping="\$\(dirname "\$aab"\)\/ComebackGolf-android-\$\{version_name\}-\$\{version_code\}-mapping\.txt"/,
+  );
+  assert.match(script, /cp "\$mapping" "\$copia_del_mapping"/);
+  // After the bundle is checked against the upload key
+  assert.ok(
+    script.indexOf('cp "$mapping"') >
+      script.indexOf('if [[ "$huella_del_aab" != "$huella_de_la_clave" ]]'),
+  );
+});
+
+test('no dead strings: nothing reads custom_url_scheme', () => {
+  assert.doesNotMatch(
+    lee('android/app/src/main/res/values/strings.xml'),
+    /custom_url_scheme/,
+  );
 });
