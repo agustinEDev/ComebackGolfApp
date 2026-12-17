@@ -15,7 +15,9 @@ import UserNotifications
  - `ponNumero({numero})`: the icon number, 0 to 99 (0 clears it).
  - `abreAjustes()`: the app's notification settings.
  - event `avisoTocado` `{ruta}`: a tapped notification (CentroDeAvisos), kept until the
-   web app listens when the tap opened the app.
+   web app listens when the tap opened the app. Also a share or an invite link opened as a
+   Universal Link (app 1.3, web ADR-020; EnlaceDeLaWeb), which the web app follows the
+   same way.
 
  APNs only, no Firebase on iOS. Nothing it handles is logged, and Capacitor's logging
  is off (`ios.loggingBehavior` and `android.loggingBehavior` = `none`).
@@ -51,6 +53,30 @@ public class AvisosDelMovilPlugin: CAPPlugin, CAPBridgedPlugin {
         CentroDeAvisos.compartido.alTocar = { [weak self] ruta in
             self?.notifyListeners(Avisos.eventoDelToque, data: ["ruta": ruta], retainUntilConsumed: true)
         }
+        // A share or an invite link (Universal Link, or the Smart App Banner's «Abrir»).
+        // Capacitor's scene proxy posts each one under these names, and the one that
+        // opened a closed app once the plugins are loaded; the Capacitor 8 names carry
+        // the same links again and are not heard
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(enlace(_:)),
+            name: .capacitorSceneOpenUniversalLink,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(enlace(_:)),
+            name: .capacitorSceneOpenURL,
+            object: nil
+        )
+    }
+
+    /// The page of a share or an invite link, to the web app as a tapped route
+    @objc private func enlace(_ aviso: Notification) {
+        guard let ruta = EnlaceDeLaWeb.ruta(de: aviso.userInfo?["url"] as? URL, sitio: Sitio(bridge?.config.serverURL)) else {
+            return
+        }
+        notifyListeners(Avisos.eventoDelToque, data: ["ruta": ruta], retainUntilConsumed: true)
     }
 
     @objc func estado(_ call: CAPPluginCall) {

@@ -6,6 +6,8 @@
 	<string>development</string>
 	<key>com.apple.developer.associated-domains</key>
 	<array>
+		<string>applinks:www.comebackgolf.com</string>
+		<string>applinks:app.comebackgolf.com</string>
 		<string>webcredentials:www.comebackgolf.com</string>
 	</array>
 	<key>com.apple.developer.applesignin</key>

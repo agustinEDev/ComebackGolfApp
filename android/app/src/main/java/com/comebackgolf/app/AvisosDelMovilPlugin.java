@@ -137,6 +137,14 @@ public class AvisosDelMovilPlugin extends Plugin {
         getBridge().execute(() -> notifyListeners(EVENTO, datos, true));
     }
 
+    /**
+     * Whether the web app listens to taps: Capacitor hands what it kept to the first
+     * listener, so from then on nothing handed over is waiting (MainActivity, links)
+     */
+    boolean escuchaLaWeb() {
+        return hasListeners(EVENTO);
+    }
+
     private String permiso() {
         Context contexto = getContext();
         if (!fuente.configurada(contexto)) {
