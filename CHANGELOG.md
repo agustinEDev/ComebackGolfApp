@@ -8,7 +8,7 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 
 ### Added
 
-- **Shares and invite links open in the app** (web ADR-020): `https://www.comebackgolf.com/c/…`
+- **Shares and invite links open in the app** (web ADR-021): `https://www.comebackgolf.com/c/…`
   and `/i/…` are Universal Links on iOS (also on `app.comebackgolf.com`, the host of the web's
   «Abrir en la app») and a verified App Link on Android (www only). The app never loads them:
   their route, rebuilt from a checked host and token (`EnlaceDeLaWeb`, the same rule on both
@@ -19,11 +19,11 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
   is never a tapped notification: its `route` extra is not read. Publication order in
   [docs/app-links.md](docs/app-links.md): web release and Worker, Apple's CDN, then review. iOS listens to Capacitor's scene notifications (also the Smart App Banner's
   «Abrir»). Android names the site back (`asset_statements`), so Chrome can tell the web the
-  app is installed (`getInstalledRelatedApps`). Needs the web with ADR-020 in production (the
+  app is installed (`getInstalledRelatedApps`). Needs the web with ADR-021 in production (the
   apple-app-site-association with `applinks`) and, for `app.comebackgolf.com`, its Worker
   deployed ([docs/app-links.md](docs/app-links.md)).
 
-- **The system share sheet with the image of a share** (web ADR-020): the plugin
+- **The system share sheet with the image of a share** (web ADR-021): the plugin
   `CompartirDelMovil`, `comparte({imagen?, mensaje, url})` → `{resultado}`, the contract of the
   web's `compartirDelMovil.js`. Only the link of a share of the site, a message of up to 1000
   characters and a PNG of up to 3 MB (base64 checked, PNG signature); anything else, or a

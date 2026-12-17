@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 import org.json.JSONObject;
 
 /**
- * What `CompartirDelMovil.comparte` takes from the web app (app 1.3, web ADR-020), as on
+ * What `CompartirDelMovil.comparte` takes from the web app (app 1.3, web ADR-021), as on
  * iOS (ReglasNativas `Compartir`): only the link of a share of the site, a message of at
  * most 1000 characters and, if any, a PNG of at most 3 MB. Anything else is refused, and
  * the web app offers the link by hand.

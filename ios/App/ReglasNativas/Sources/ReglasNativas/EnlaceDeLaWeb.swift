@@ -1,7 +1,7 @@
 import Foundation
 
 /**
- The links of the site the app opens (app 1.3, web ADR-020): a share (`/c/<ref>`) or an
+ The links of the site the app opens (app 1.3, web ADR-021): a share (`/c/<ref>`) or an
  invite link (`/i/<token>`), as Universal Links of the site or of `app.comebackgolf.com`,
  the host «Abrir en la app» points at (iOS does not open the app from a link to the same
  domain as the page). The paths are the ones each host's apple-app-site-association

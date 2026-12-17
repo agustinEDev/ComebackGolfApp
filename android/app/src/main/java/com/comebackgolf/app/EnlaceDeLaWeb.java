@@ -6,7 +6,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The links of the site the app opens (app 1.3, web ADR-020): a share (`/c/<ref>`) or an
+ * The links of the site the app opens (app 1.3, web ADR-021): a share (`/c/<ref>`) or an
  * invite link (`/i/<token>`) of the site the app loads, which the manifest claims as an
  * App Link verified against assetlinks.json. They reach the web app as the route of a
  * tapped notification (AvisoTocado), which it already follows and checks again (web

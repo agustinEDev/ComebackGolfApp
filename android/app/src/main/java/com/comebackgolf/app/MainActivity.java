@@ -38,7 +38,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BarrasDelSistemaPlugin.class);
         // Push notifications and the icon number (web ADR-018)
         registerPlugin(AvisosDelMovilPlugin.class);
-        // The system share sheet with the image of a share (web ADR-020)
+        // The system share sheet with the image of a share (web ADR-021)
         registerPlugin(CompartirDelMovilPlugin.class);
         // A tapped notification that opened the app carries its route as an extra:
         // read before the extras are dropped. Not when the activity is recreated, whose
@@ -127,7 +127,7 @@ public class MainActivity extends BridgeActivity {
             avisaDelToque(tocado);
             return;
         }
-        // A share or an invite link (app 1.3, web ADR-020): its page, through the same
+        // A share or an invite link (app 1.3, web ADR-021): its page, through the same
         // event as a tapped notification. Not again when the activity is recreated
         String enlace = EnlaceDeLaWeb.de(intent, bridge.getServerUrl());
         if (enlace != null) {

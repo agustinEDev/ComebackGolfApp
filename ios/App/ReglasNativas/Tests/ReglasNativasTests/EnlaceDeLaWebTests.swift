@@ -2,7 +2,7 @@ import XCTest
 @testable import ReglasNativas
 
 /**
- The links of the site the iOS app opens (app 1.3, web ADR-020): a share (`/c/`) or an
+ The links of the site the iOS app opens (app 1.3, web ADR-021): a share (`/c/`) or an
  invite link (`/i/`) of www, or of app.comebackgolf.com (the host of «Abrir en la app»),
  handed to the web app as a route. The web app checks it again (`rutaDeUnAviso`).
 

@@ -263,7 +263,7 @@ test('the app claims the returns from Google and Apple, shares and invite links,
     f.cuerpo.includes('android.intent.action.VIEW'),
   );
   // One App Link per provider, and one for the shares and invite links (app 1.3, web
-  // ADR-020): every other address of the site stays in the browser
+  // ADR-021): every other address of the site stays in the browser
   assert.equal(deVer.length, 3);
   for (const filtro of deVer) {
     assert.match(filtro.atributos, /android:autoVerify="true"/);
@@ -914,7 +914,7 @@ test('iOS: the WebView only navigates within the site, which keeps its service w
 
 test('iOS: the app opens the links of www and app.comebackgolf.com, and shares its sign-in credentials', () => {
   // Google's return is handed back by the authentication session, which needs the
-  // site as a web credentials domain. `applinks` (app 1.3, web ADR-020): the paths
+  // site as a web credentials domain. `applinks` (app 1.3, web ADR-021): the paths
   // the app opens are in each host's apple-app-site-association (only /c/* and
   // /i/*), so the returns of the web's own sign-in stay in Safari.
   // app.comebackgolf.com is another domain, the one «Abrir en la app» points at
@@ -2069,7 +2069,7 @@ test('push: the versions that bring it, iOS 1.2 (3) and Android 1.2 (3)', () => 
   assert.match(GRADLE_APP, /versionName "1\.2"\n/);
 });
 
-// The native share sheet (app 1.3, web ADR-020): the plugin `CompartirDelMovil`, with the
+// The native share sheet (app 1.3, web ADR-021): the plugin `CompartirDelMovil`, with the
 // web app's contract (web `compartirDelMovil.js`) on both platforms
 
 test('share: the plugin exposes only comparte, on both platforms, registered before the bridge starts', () => {

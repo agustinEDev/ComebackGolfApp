@@ -7,7 +7,7 @@ public struct LoQueSeComparte: Equatable {
 }
 
 /**
- The rules of `CompartirDelMovil` (app 1.3, web ADR-020): the web app's contract
+ The rules of `CompartirDelMovil` (app 1.3, web ADR-021): the web app's contract
  (`comparte({imagen?, mensaje, url})` → `{resultado}`), and what it takes from the page.
 
  Only the link of a share of the site, a message of at most 1000 characters and, if
