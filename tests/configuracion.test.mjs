@@ -2181,24 +2181,41 @@ test('share: Android sends the image through the FileProvider, readable only by 
   );
 });
 
+// The app's own limits, the same on both platforms (the web no longer sends the image:
+// web ADR-021; the plugin still takes it as optional)
+test('share: the same limits on both platforms', () => {
+  for (const [ruta, tope, mensaje] of [
+    [
+      `${PAQUETE}/PeticionDeCompartir.java`,
+      /TOPE_DE_LA_IMAGEN = 3 \* 1024 \* 1024;/,
+      /LARGO_MAXIMO_DEL_MENSAJE = 1000;/,
+    ],
+    [
+      `${REGLAS}/Compartir.swift`,
+      /topeDeLaImagen = 3 \* 1024 \* 1024/,
+      /largoMaximoDelMensaje = 1000/,
+    ],
+  ]) {
+    const codigo = lee(ruta);
+    assert.match(codigo, tope, ruta);
+    assert.match(codigo, mensaje, ruta);
+  }
+});
+
+const WEB_COMPARTIR = `${raiz}../ComebackGolfWeb/src/utils/compartirDelMovil.js`;
 test(
-  'share: the image limit is the web one',
+  'share: the iOS sheet closes itself before the web gives up',
   {
     skip:
-      !existsSync(`${raiz}../ComebackGolfWeb/src/utils/compartirDelMovil.js`) &&
+      !existsSync(WEB_COMPARTIR) &&
       'the web repository is not next to this one',
   },
   () => {
-    // The web does not send more (src/utils/compartirDelMovil.js); the message limit is
-    // the app's own (the web's messages are far shorter)
-    const web = readFileSync(
-      `${raiz}../ComebackGolfWeb/src/utils/compartirDelMovil.js`,
-      'utf8',
-    );
-    assert.match(web, /export const TOPE_DE_LA_IMAGEN = 3 \* 1024 \* 1024;/);
-    // The iOS sheet closes itself before the web gives up
+    // The web waits ESPERA_MAXIMA_MS (60 s) for the plugin; the iPhone closes its sheet
+    // at Compartir.plazoDeLaHoja (55 s), answering «cancelado» before the web says
+    // «fallo» (the owner's decision, 17 Dec 2026)
     const espera = Number(
-      web
+      readFileSync(WEB_COMPARTIR, 'utf8')
         .match(/export const ESPERA_MAXIMA_MS = ([\d_]+);/)[1]
         .replaceAll('_', ''),
     );
@@ -2207,22 +2224,8 @@ test(
         /plazoDeLaHoja: TimeInterval = (\d+)/,
       )[1],
     );
-    assert.ok(plazo * 1000 < espera, `${plazo} s must be under ${espera} ms`);
-    assert.match(
-      lee(`${PAQUETE}/PeticionDeCompartir.java`),
-      /TOPE_DE_LA_IMAGEN = 3 \* 1024 \* 1024;/,
-    );
-    assert.match(
-      lee(`${REGLAS}/Compartir.swift`),
-      /topeDeLaImagen = 3 \* 1024 \* 1024/,
-    );
-    assert.match(
-      lee(`${PAQUETE}/PeticionDeCompartir.java`),
-      /LARGO_MAXIMO_DEL_MENSAJE = 1000;/,
-    );
-    assert.match(
-      lee(`${REGLAS}/Compartir.swift`),
-      /largoMaximoDelMensaje = 1000/,
-    );
+    assert.equal(espera, 60_000);
+    assert.equal(plazo, 55);
+    assert.ok(plazo * 1000 < espera);
   },
 );
