@@ -65,7 +65,8 @@ systems.
    }
    ```
 
-   No `applinks` section: the app claims no address of the site.
+   Its `applinks` section (app 1.3) claims only `/c/*` and `/i/*`, so the web's own
+   `/auth/google/callback` stays in Safari ([app-links.md](app-links.md)).
 
 2. The Associated Domains capability on the App ID, which automatic signing adds
    from `App.entitlements` the first time Xcode signs with the team.

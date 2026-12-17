@@ -6,6 +6,20 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- **Shares and invite links open in the app** (web ADR-020): `https://www.comebackgolf.com/c/…`
+  and `/i/…` are Universal Links on iOS (also on `app.comebackgolf.com`, the host of the web's
+  «Abrir en la app») and a verified App Link on Android (www only). The app never loads them:
+  their route, rebuilt from a checked host and token (`EnlaceDeLaWeb`, the same rule on both
+  platforms), reaches the web app as a tapped notification's (`avisoTocado`), which it already
+  follows; also when the link opens a closed app, and not again when Android recreates the
+  activity. iOS listens to Capacitor's scene notifications (also the Smart App Banner's
+  «Abrir»). Android names the site back (`asset_statements`), so Chrome can tell the web the
+  app is installed (`getInstalledRelatedApps`). Needs the web with ADR-020 in production (the
+  apple-app-site-association with `applinks`) and, for `app.comebackgolf.com`, its Worker
+  deployed ([docs/app-links.md](docs/app-links.md)).
+
 ### Changed
 
 - **Second round of December dependency updates:** `actions/setup-node` 7.2.0 (pinned by SHA),

@@ -12,6 +12,11 @@ import java.util.Objects;
 
 public class MainActivity extends BridgeActivity {
 
+    /** The activity was recreated: the Intent it is handed again is the one already followed */
+    private boolean recreada;
+    /** While the bridge is created: it passes the starting Intent to onNewIntent */
+    private boolean creando;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         // The bridge loads its core plugins first and then these, which replace the
@@ -34,7 +39,10 @@ public class MainActivity extends BridgeActivity {
         // starts the activity, and a web page can now send one (the App Link is
         // BROWSABLE). The app uses none
         getIntent().replaceExtras((Bundle) null);
+        recreada = savedInstanceState != null;
+        creando = true;
         super.onCreate(savedInstanceState);
+        creando = false;
 
         // Without a working system WebView, Capacitor shows its «no WebView» screen and
         // creates no bridge: there is nothing to harden, and that screen must stay
@@ -76,7 +84,8 @@ public class MainActivity extends BridgeActivity {
     /**
      * What the app takes from an Intent: the return from Google's or Apple's sign-in,
      * which arrives through an App Link of the manifest (see VueltaDeGoogle and
-     * VueltaDeApple), and the route of a tapped notification (see AvisoTocado). The
+     * VueltaDeApple), the route of a tapped notification (see AvisoTocado), and the page
+     * of a share or an invite link, another App Link (see EnlaceDeLaWeb). The
      * bridge also calls this while the activity is created, with
      * the Intent that started it: that is how the return gets in when the app was not
      * running.
@@ -98,6 +107,15 @@ public class MainActivity extends BridgeActivity {
         String tocado = AvisoTocado.de(intent);
         if (tocado != null) {
             avisaDelToque(tocado);
+            return;
+        }
+        // A share or an invite link (app 1.3, web ADR-020): its page, through the same
+        // event as a tapped notification. Not again when the activity is recreated
+        String enlace = EnlaceDeLaWeb.de(intent, bridge.getServerUrl());
+        if (enlace != null) {
+            if (!(creando && recreada)) {
+                avisaDelToque(enlace);
+            }
             return;
         }
         String vuelta = VueltaDeGoogle.de(intent, bridge.getServerUrl());

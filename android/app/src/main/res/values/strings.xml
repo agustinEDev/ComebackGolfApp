@@ -16,4 +16,7 @@
     <string name="aviso_en_la_pantalla_bloqueada">Tienes un aviso nuevo</string>
     <!-- Its id, for Firebase's default channel in the manifest: never changes -->
     <string name="id_del_canal_de_avisos" translatable="false">avisos</string>
+    <!-- The site this app belongs to, for Chrome's getInstalledRelatedApps (web ADR-020):
+         the relation the web's manifest (related_applications) asks for -->
+    <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://www.comebackgolf.com\"}}]</string>
 </resources>
