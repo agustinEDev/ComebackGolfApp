@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The system share sheet with the image of a share (app 1.3, web ADR-020), with the name
@@ -44,8 +45,12 @@ public class CompartirDelMovilPlugin extends Plugin {
     /** The files kept, the new one included: one of its own per share (DECISIÓN) */
     static final int CONSERVADOS = 3;
 
-    /** A chooser is open: one at a time. Set on the main thread, read on the plugin's */
-    private volatile boolean abierta;
+    /**
+     * The turn: taken before the file is written and kept until the app is back in front
+     * after the chooser, or given back if anything fails first. One share at a time, also
+     * for two calls in a row on the plugin's thread before the chooser opens
+     */
+    private final AtomicBoolean ocupado = new AtomicBoolean();
 
     @Override
     public void load() {
@@ -61,7 +66,7 @@ public class CompartirDelMovilPlugin extends Plugin {
             call.getData().opt("url"),
             getBridge().getServerUrl()
         );
-        if (peticion == null || abierta) {
+        if (peticion == null || !ocupado.compareAndSet(false, true)) {
             falla(call);
             return;
         }
@@ -69,6 +74,7 @@ public class CompartirDelMovilPlugin extends Plugin {
         if (peticion.imagen != null) {
             imagen = guarda(getContext(), peticion.imagen);
             if (imagen == null) {
+                ocupado.set(false);
                 falla(call);
                 return;
             }
@@ -78,10 +84,6 @@ public class CompartirDelMovilPlugin extends Plugin {
     }
 
     private void abre(PluginCall call, PeticionDeCompartir peticion, Uri imagen) {
-        if (abierta) {
-            falla(call);
-            return;
-        }
         Intent envio = new Intent(Intent.ACTION_SEND);
         envio.putExtra(Intent.EXTRA_TEXT, peticion.texto);
         if (imagen == null) {
@@ -95,11 +97,11 @@ public class CompartirDelMovilPlugin extends Plugin {
         try {
             abreElSelector(Intent.createChooser(envio, null));
         } catch (RuntimeException sinSelector) {
-            // No app to pick, or anything else: never a crash (`abierta` is still false)
+            // No app to pick, or anything else: never a crash, and the turn given back
+            ocupado.set(false);
             falla(call);
             return;
         }
-        abierta = true;
         JSObject respuesta = new JSObject();
         respuesta.put("resultado", "compartido");
         call.resolve(respuesta);
@@ -110,11 +112,11 @@ public class CompartirDelMovilPlugin extends Plugin {
         getActivity().startActivity(hoja);
     }
 
-    /** Back in front: the chooser is gone */
+    /** Back in front: the chooser is gone, and so is the turn */
     @Override
     protected void handleOnResume() {
         super.handleOnResume();
-        abierta = false;
+        ocupado.set(false);
     }
 
     private static void falla(PluginCall call) {

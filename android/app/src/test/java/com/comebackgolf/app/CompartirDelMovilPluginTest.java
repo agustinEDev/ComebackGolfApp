@@ -255,6 +255,33 @@ public class CompartirDelMovilPluginTest {
     }
 
     @Test
+    public void dosLlamadasSeguidasDesdeElHiloDelPluginSoloPreparanUna() throws InterruptedException {
+        // As Capacitor calls it: off the main thread, the chooser not open yet
+        PluginCall primera = llamada(enBase64(PNG), "Mira", URL);
+        PluginCall segunda = llamada(enBase64(PNG), "Mira", URL);
+        for (PluginCall call : new PluginCall[] { primera, segunda }) {
+            Thread hilo = new Thread(() -> plugin.comparte(call));
+            hilo.start();
+            hilo.join();
+        }
+        ShadowLooper.idleMainLooper();
+
+        assertEquals("compartido", resultado(primera));
+        verify(segunda).reject(anyString(), org.mockito.ArgumentMatchers.eq("fallo"));
+        assertEquals(1, carpeta().list().length);
+    }
+
+    @Test
+    public void siLaPreparacionFallaElTurnoSeLibera() {
+        PluginCall mala = llamada(enBase64(PNG), "Mira", "https://evil.example/c/AbCdEfGhIjKlMnOpQrStUvWxYz012-_9");
+        comparte(mala);
+        PluginCall buena = llamada(null, "Mira", URL);
+
+        assertNotNull(comparte(buena));
+        assertEquals("compartido", resultado(buena));
+    }
+
+    @Test
     public void conLaHojaAbiertaOtraConImagenNiSeEscribe() {
         comparte(llamada(enBase64(PNG), "Mira", URL));
         PluginCall segunda = llamada(enBase64(PNG), "Mira", URL);
