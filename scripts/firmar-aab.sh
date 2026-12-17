@@ -83,5 +83,18 @@ if [[ "$huella_del_aab" != "$huella_de_la_clave" ]]; then
   exit 1
 fi
 
+# R8's mapping: the bundle already carries it (BUNDLE-METADATA) and Play uses it on
+# its own; this copy, next to the bundle, is a backup to keep with it
+mapping="$raiz/android/app/build/outputs/mapping/release/mapping.txt"
+if [[ ! -f "$mapping" ]]; then
+  echo "No R8 mapping at $mapping" >&2
+  exit 1
+fi
+version_name="$(awk -F'"' '/versionName/ {print $2; exit}' "$raiz/android/app/build.gradle")"
+version_code="$(awk '/versionCode/ {print $2; exit}' "$raiz/android/app/build.gradle")"
+copia_del_mapping="$(dirname "$aab")/ComebackGolf-android-${version_name}-${version_code}-mapping.txt"
+cp "$mapping" "$copia_del_mapping"
+
 echo "Signed with the upload key: $aab"
 echo "Upload certificate SHA-256: $huella_de_la_clave"
+echo "R8 mapping (backup; the bundle carries it): $copia_del_mapping"

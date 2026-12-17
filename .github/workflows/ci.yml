@@ -529,6 +529,12 @@ jobs:
           npx --no-install cap sync android
           cd android && ./gradlew assembleDebug assembleRelease -PsinFirebase=true --no-daemon --console=plain
 
+      # R8 renames and removes what no rule keeps: a plugin of ours or the bridge's
+      # postMessage lost that way only fails at run time, in the release build
+      - name: Check what R8 kept
+        if: steps.hay.outputs.android == 'true'
+        run: python3 .github/scripts/comprobar_r8.py android/app/build/outputs/mapping/release android/app/src/main/java/com/comebackgolf/app
+
       # Lint only warns about these: a release that can be debugged, that allows
       # cleartext traffic, or whose data (the session cookies) leaves the device in a
       # backup must not be built. The final merged manifest, at its fixed path

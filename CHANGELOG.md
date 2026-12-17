@@ -42,6 +42,16 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 
 ### Changed
 
+- **R8 in the Android release build**: code and resource shrinking with the optimizing
+  defaults and the app's own keep rules (our plugins by package, the annotations Capacitor
+  reads, the bridge's JavaScript interface, readable stack traces), some repeated on purpose
+  as defence in depth. The unsigned release APK goes from 5.34 MB to 2.27 MB, and its DEX from
+  10.1 MB to 1.46 MB. The CI checks after the build that every plugin and the bridge's
+  `postMessage` kept their names. The bundle carries its R8 mapping, which Play uses on its
+  own; `scripts/firmar-aab.sh` also copies it next to the bundle as a backup (never committed),
+  so the `.aab` is never published anywhere but Play. The unused `custom_url_scheme` string is
+  gone.
+
 - **Second round of December dependency updates:** `actions/setup-node` 7.2.0 (pinned by SHA),
   `globals` 17.15.0 and the Gradle wrapper 8.14.8 (its JAR and the official checksum of the
   distribution, also in the configuration test).

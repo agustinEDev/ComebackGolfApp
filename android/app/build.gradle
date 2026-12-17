@@ -55,8 +55,12 @@ android {
             if (firmaCompleta) {
                 signingConfig = signingConfigs.release
             }
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // R8 (app 1.3): the release DEX was 10.1 MB. The rules of the libraries come
+            // with them (Capacitor, Firebase, AndroidX); ours, in proguard-rules.pro. The
+            // bundle carries the mapping; the signing script keeps a copy (README)
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
     testOptions {
