@@ -37,7 +37,7 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
   message limit in code points, the host in any case, strict base64), share the link rebuilt
   from the site, write the image off the main thread and answer once: an extension cancelled
   inside the iOS sheet leaves it open, and a view with no window, a chooser that cannot open
-  or a file that cannot be written is `fallo`, never a crash. `CompartirDelMovil` reaches the
+  or a file that cannot be written is `fallo`, never a crash. An iOS sheet still open after 55 s is closed by the app (also an extension on top of it) and answers `cancelado`, before the web gives up at 60 s. `CompartirDelMovil` reaches the
   iOS bridge (`PuertaDelPuente`).
 
 ### Changed

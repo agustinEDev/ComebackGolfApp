@@ -2110,10 +2110,24 @@ test('share: iOS checks the request first, one sheet at a time, anchored on an i
     swift,
     /guard !self\.abierta, vista\.presentedViewController == nil, vista\.viewIfLoaded\?\.window != nil else/,
   );
+  // Still open at the limit: closed by the app (also an extension on top), cancelado,
+  // once; the limit cancelled when the person closes it first
+  assert.match(
+    swift,
+    /DispatchQueue\.main\.asyncAfter\(deadline: \.now\(\) \+ Compartir\.plazoDeLaHoja, execute: alPlazo\)/,
+  );
+  assert.match(
+    swift,
+    /termina\(Compartir\.resultado\(completado: false\)\)\s*hoja\?\.presentingViewController\?\.dismiss\(animated: true\)/,
+  );
+  assert.match(
+    swift,
+    /guard unaVez\.primera\(\) else \{\s*return\s*\}\s*plazo\?\.cancel\(\)\s*hoja\?\.completionWithItemsHandler = nil\s*cierra\(\)/,
+  );
   // Closed only when the sheet is gone, and answered once
   assert.match(
     swift,
-    /guard Compartir\.seCerro\(actividad: actividad\?\.rawValue, completado: completado\) else \{\s*return\s*\}\s*\/\/ Answered once\s*hoja\?\.completionWithItemsHandler = nil/,
+    /guard Compartir\.seCerro\(actividad: actividad\?\.rawValue, completado: completado\) else \{\s*return\s*\}\s*termina\(error == nil \? Compartir\.resultado\(completado: completado\) : nil\)/,
   );
   // Written off the main thread, and what an earlier share left removed at start
   assert.match(swift, /DispatchQueue\.global\(qos: \.userInitiated\)\.async/);
@@ -2182,6 +2196,18 @@ test(
       'utf8',
     );
     assert.match(web, /export const TOPE_DE_LA_IMAGEN = 3 \* 1024 \* 1024;/);
+    // The iOS sheet closes itself before the web gives up
+    const espera = Number(
+      web
+        .match(/export const ESPERA_MAXIMA_MS = ([\d_]+);/)[1]
+        .replaceAll('_', ''),
+    );
+    const plazo = Number(
+      lee(`${REGLAS}/Compartir.swift`).match(
+        /plazoDeLaHoja: TimeInterval = (\d+)/,
+      )[1],
+    );
+    assert.ok(plazo * 1000 < espera, `${plazo} s must be under ${espera} ms`);
     assert.match(
       lee(`${PAQUETE}/PeticionDeCompartir.java`),
       /TOPE_DE_LA_IMAGEN = 3 \* 1024 \* 1024;/,

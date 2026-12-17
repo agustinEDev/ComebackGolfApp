@@ -84,20 +84,37 @@ public class CompartirDelMovilPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         let elementos: [Any] = (fichero.map { [$0] } ?? []) + [peticion.texto]
         let hoja = UIActivityViewController(activityItems: elementos, applicationActivities: nil)
-        hoja.completionWithItemsHandler = { [weak hoja] actividad, completado, _, error in
+        // Whoever closes it first, the person or the time limit, answers; once
+        let unaVez = UnaSolaVez()
+        var plazo: DispatchWorkItem?
+        let termina = { [weak hoja] (resultado: String?) in
+            guard unaVez.primera() else {
+                return
+            }
+            plazo?.cancel()
+            hoja?.completionWithItemsHandler = nil
+            cierra()
+            if let resultado {
+                call.resolve(["resultado": resultado])
+            } else {
+                Self.falla(call)
+            }
+        }
+        hoja.completionWithItemsHandler = { actividad, completado, _, error in
             // An extension cancelled inside the sheet leaves it open: wait for it to close
             guard Compartir.seCerro(actividad: actividad?.rawValue, completado: completado) else {
                 return
             }
-            // Answered once
-            hoja?.completionWithItemsHandler = nil
-            cierra()
-            if error != nil {
-                Self.falla(call)
-            } else {
-                call.resolve(["resultado": Compartir.resultado(completado: completado)])
-            }
+            termina(error == nil ? Compartir.resultado(completado: completado) : nil)
         }
+        // Still open at the limit: closed by the app, with whatever an extension shows on
+        // top of it, before the web app gives up (Compartir.plazoDeLaHoja)
+        let alPlazo = DispatchWorkItem { [weak hoja] in
+            termina(Compartir.resultado(completado: false))
+            hoja?.presentingViewController?.dismiss(animated: true)
+        }
+        plazo = alPlazo
+        DispatchQueue.main.asyncAfter(deadline: .now() + Compartir.plazoDeLaHoja, execute: alPlazo)
         // On an iPad the sheet is a popover: anchored at the bottom centre, no arrow
         if let ancla = hoja.popoverPresentationController {
             ancla.sourceView = vista.view

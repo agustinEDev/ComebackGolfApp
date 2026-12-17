@@ -21,6 +21,9 @@ import XCTest
    C9   | a site with a port                                  | nil
    C10  | an extension cancelled inside the sheet             | the sheet is still open: not
         | (activity type, not completed)                      | closed, nothing answered
+   C11  | the sheet still open after 55 s (owner, 17 Dec)     | closed by the app, cancelado,
+        |                                                     | before the web's 60 s
+   C12  | closed by the person and by the time limit          | answered once
  */
 final class CompartirTests: XCTestCase {
 
@@ -107,6 +110,19 @@ final class CompartirTests: XCTestCase {
         XCTAssertTrue(Compartir.seCerro(actividad: "net.whatsapp.WhatsApp.ShareExtension", completado: true))
         // Cancelled inside an extension: back to the sheet, still open
         XCTAssertFalse(Compartir.seCerro(actividad: "net.whatsapp.WhatsApp.ShareExtension", completado: false))
+    }
+
+    func testTheSheetIsClosedBeforeTheWebGivesUp() {
+        XCTAssertEqual(Compartir.plazoDeLaHoja, 55)
+        // The web's ESPERA_MAXIMA_MS (compartirDelMovil.js) is 60 s
+        XCTAssertLessThan(Compartir.plazoDeLaHoja, 60)
+    }
+
+    func testAnsweredOnce() {
+        let una = UnaSolaVez()
+        XCTAssertTrue(una.primera())
+        XCTAssertFalse(una.primera())
+        XCTAssertFalse(una.primera())
     }
 
     func testWhatTheSheetAnswers() {

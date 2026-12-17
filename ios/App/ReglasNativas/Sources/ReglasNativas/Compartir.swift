@@ -16,6 +16,14 @@ public struct LoQueSeComparte: Equatable {
  */
 public enum Compartir {
 
+    /**
+     How long the sheet may stay open: past it, the app closes it and answers `cancelado`,
+     before the web app gives up at 60 s (`ESPERA_MAXIMA_MS`) and says it failed. The
+     owner's decision (17 Dec 2026): «si en 60 segundos no lo consigue, que se cierre y
+     listo»
+     */
+    public static let plazoDeLaHoja: TimeInterval = 55
+
     /// The longest message taken (the web app's are far shorter)
     public static let largoMaximoDelMensaje = 1000
 
@@ -107,3 +115,22 @@ public enum Compartir {
         return "https://\(sitio.host)\(camino)"
     }
 }
+
+/**
+ True the first time only: a share is answered once, whoever closes the sheet first (the
+ person, or the time limit). Used on the main thread only.
+ */
+public final class UnaSolaVez {
+    private var hecha = false
+
+    public init() {}
+
+    public func primera() -> Bool {
+        if hecha {
+            return false
+        }
+        hecha = true
+        return true
+    }
+}
+
