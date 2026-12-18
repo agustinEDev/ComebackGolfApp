@@ -72,7 +72,8 @@ const respuesta = await Capacitor.Plugins.EntrarConApple.entra({
 - The sheet hangs from the WebView's window (or the scene's key window). With no window,
   the call fails with `fallo` and no sheet is shown.
 - `EntrarConApple` is in the bridge allowlist (`PuertaDelPuente.permitidos`), next to
-  `BarrasDelSistema` and `Console`; its class name (`EntrarConApplePlugin`) is not.
+  `AvisosDelMovil`, `BarrasDelSistema`, `CompartirDelMovil` and `Console`; its class name
+  (`EntrarConApplePlugin`) is not.
 
 The rules (nonce, error mapping, response) live in `ReglasNativas/EntradaConApple.swift`
 and run with `swift test` on the Mac.

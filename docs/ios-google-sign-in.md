@@ -55,7 +55,7 @@ systems.
 
 1. `https://www.comebackgolf.com/.well-known/apple-app-site-association`, served as
    JSON (`Content-Type: application/json`, no redirect) with the app as a web
-   credentials app. Today that address returns the web app's HTML.
+   credentials app. The web app serves it (checked on 18 December 2026):
 
    ```json
    {
