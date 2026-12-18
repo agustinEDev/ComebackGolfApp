@@ -28,24 +28,55 @@ final class VueltaAlSitio {
             return null;
         }
         Uri vuelta = intent.getData();
-        if (vuelta == null || servidor == null) {
+        Uri sitio = sitioHttps(servidor);
+        if (vuelta == null || sitio == null) {
             return null;
         }
-        Uri sitio = Uri.parse(servidor);
         // The whole authority of the site, with its port if it has one (a development
         // server): comparing hosts would take another port for the same site
         String autoridad = sitio.getEncodedAuthority();
         // The whole authority of the return too: no userinfo, and none of the ways of
         // writing one host so that it reads as another
         boolean esLaNuestra =
-            "https".equals(sitio.getScheme()) &&
-            autoridad != null &&
-            !autoridad.isEmpty() &&
-            sitio.getUserInfo() == null &&
             "https".equals(vuelta.getScheme()) &&
             autoridad.equals(vuelta.getEncodedAuthority()) &&
             ruta.equals(vuelta.getEncodedPath());
         return esLaNuestra ? vuelta : null;
+    }
+
+    /**
+     * The site the app loads, if it is one the app takes links of: `https`, an
+     * authority and no userinfo (also EnlaceDeLaWeb).
+     *
+     * @param servidor `server.url` of the Capacitor configuration
+     * @return the site, or null
+     */
+    static Uri sitioHttps(String servidor) {
+        if (servidor == null) {
+            return null;
+        }
+        Uri sitio = Uri.parse(servidor);
+        String autoridad = sitio.getEncodedAuthority();
+        boolean vale =
+            "https".equals(sitio.getScheme()) && autoridad != null && !autoridad.isEmpty() && sitio.getUserInfo() == null;
+        return vale ? sitio : null;
+    }
+
+    /**
+     * The site's host, if its authority is the host alone: no user and no port of any
+     * kind (`getPort` reads -1 for an empty or overflowing one, so it is not trusted).
+     * What the links and the share sheet take (EnlaceDeLaWeb, PeticionDeCompartir).
+     *
+     * @param servidor `server.url` of the Capacitor configuration
+     * @return the host, or null
+     */
+    static String hostSolo(String servidor) {
+        Uri sitio = sitioHttps(servidor);
+        if (sitio == null) {
+            return null;
+        }
+        String host = sitio.getHost();
+        return host != null && host.equals(sitio.getEncodedAuthority()) ? host : null;
     }
 
     /**

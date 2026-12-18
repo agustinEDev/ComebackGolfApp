@@ -6,7 +6,60 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 
 ## [Unreleased]
 
+### Documentation
+
+- **The docs catch up with 1.3:** the README, the roadmap and `docs/` say that iOS is on the
+  App Store and Android still waits for Google Play, name the Android and iOS files that exist,
+  describe the App Store release, and link the links that open the app (`docs/app-links.md`,
+  web ADR-021).
+
+## [1.3.0] - 2026-12-17
+
+### Added
+
+- **Shares and invite links open in the app** (web ADR-021): `https://www.comebackgolf.com/c/…`
+  and `/i/…` are Universal Links on iOS (also on `app.comebackgolf.com`, the host of the web's
+  «Abrir en la app») and a verified App Link on Android (www only). The app never loads them:
+  their route, rebuilt from a checked host and token (`EnlaceDeLaWeb`, the same rule on both
+  platforms: https, no user, no port, the host in any case, the web's exact token shapes, one
+  trailing slash dropped), reaches the web app as a tapped notification's (`avisoTocado`),
+  which it already follows; also when the link opens a closed app, and not again when
+  Android recreates the activity. A link the rule refuses leaves the app where it is; one the web app has not taken yet survives an Android recreation, once. A link
+  is never a tapped notification: its `route` extra is not read. Publication order in
+  [docs/app-links.md](docs/app-links.md): web release and Worker, Apple's CDN, then review. iOS listens to Capacitor's scene notifications (also the Smart App Banner's
+  «Abrir»). Android names the site back (`asset_statements`), so Chrome can tell the web the
+  app is installed (`getInstalledRelatedApps`). Needs the web with ADR-021 in production (the
+  apple-app-site-association with `applinks`) and, for `app.comebackgolf.com`, its Worker
+  deployed ([docs/app-links.md](docs/app-links.md)).
+
+- **The system share sheet with the image of a share** (web ADR-021): the plugin
+  `CompartirDelMovil`, `comparte({imagen?, mensaje, url})` → `{resultado}`, the contract of the
+  web's `compartirDelMovil.js`. Only the link of a share of the site, a message of up to 1000
+  characters and a PNG of up to 3 MB (base64 checked, PNG signature); anything else, or a
+  sheet already open, is `fallo` and the web offers the link. iOS: `UIActivityViewController`
+  (a popover anchored at the bottom on an iPad), the image in a folder of the caches removed
+  when the sheet closes, `compartido` or `cancelado`. Android: a chooser with `ACTION_SEND`,
+  the image through the FileProvider (`cache/compartir/`) readable only by the app picked;
+  Android cannot tell a cancelled share, so it answers `compartido` once the chooser opens;
+  each share writes a file of its own and only the last three stay in the cache, none past a
+  start (WhatsApp reads it when the message is sent). Both platforms check the same way (the
+  message limit in code points, the host in any case, strict base64), share the link rebuilt
+  from the site, write the image off the main thread and answer once: an extension cancelled
+  inside the iOS sheet leaves it open, and a view with no window, a chooser that cannot open
+  or a file that cannot be written is `fallo`, never a crash. An iOS sheet still open after 55 s is closed by the app (also an extension on top of it) and answers `cancelado`, before the web gives up at 60 s. `CompartirDelMovil` reaches the
+  iOS bridge (`PuertaDelPuente`).
+
 ### Changed
+
+- **R8 in the Android release build**: code and resource shrinking with the optimizing
+  defaults and the app's own keep rules (our plugins by package, the annotations Capacitor
+  reads, the bridge's JavaScript interface, readable stack traces), some repeated on purpose
+  as defence in depth. The unsigned release APK goes from 5.34 MB to 2.27 MB, and its DEX from
+  10.1 MB to 1.46 MB. The CI checks after the build that every plugin and the bridge's
+  `postMessage` kept their names. The bundle carries its R8 mapping, which Play uses on its
+  own; `scripts/firmar-aab.sh` also copies it next to the bundle as a backup (never committed),
+  so the `.aab` is never published anywhere but Play. The unused `custom_url_scheme` string is
+  gone.
 
 - **Second round of December dependency updates:** `actions/setup-node` 7.2.0 (pinned by SHA),
   `globals` 17.15.0 and the Gradle wrapper 8.14.8 (its JAR and the official checksum of the

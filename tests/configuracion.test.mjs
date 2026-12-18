@@ -114,9 +114,12 @@ test('the FileProvider only shares the cache and the camera photos', () => {
   const elementos = [
     ...rutas.matchAll(/<([a-z-]+-path)\b[^>]*\bpath="([^"]*)"/g),
   ].map((m) => `${m[1]} ${m[2]}`);
-  // The camera of the WebView's file picker writes to getExternalFilesDir(Pictures)
+  // The camera of the WebView's file picker writes to getExternalFilesDir(Pictures);
+  // the image of a share goes to a folder of the cache, named for its address
+  // (CompartirDelMovil)
   assert.deepEqual(elementos, [
     'cache-path .',
+    'cache-path compartir/',
     'external-files-path Pictures/',
   ]);
   assert.match(manifiesto, /<provider[\s\S]*?android:exported="false"/);
@@ -247,26 +250,36 @@ const filtros = [
   ...manifiesto.matchAll(/<intent-filter([^>]*)>([\s\S]*?)<\/intent-filter>/g),
 ].map((m) => ({ atributos: m[1], cuerpo: m[2] }));
 
-test('the app claims the returns from Google and Apple, verified, and nothing else of the site', () => {
+/** The <data> elements of a filter, as attribute maps. */
+const datosDe = (filtro) =>
+  [...filtro.cuerpo.matchAll(/<data\b([^>]*)\/>/g)].map((m) =>
+    Object.fromEntries(
+      [...m[1].matchAll(/android:(\w+)="([^"]*)"/g)].map((a) => [a[1], a[2]]),
+    ),
+  );
+
+test('the app claims the returns from Google and Apple, shares and invite links, verified, and nothing else of the site', () => {
   const deVer = filtros.filter((f) =>
     f.cuerpo.includes('android.intent.action.VIEW'),
   );
-  // One App Link per provider: every other address of the site stays in the browser
-  assert.equal(deVer.length, 2);
-  const rutas = [];
-  for (const vuelta of deVer) {
-    assert.match(vuelta.atributos, /android:autoVerify="true"/);
+  // One App Link per provider, and one for the shares and invite links (app 1.3, web
+  // ADR-021): every other address of the site stays in the browser
+  assert.equal(deVer.length, 3);
+  for (const filtro of deVer) {
+    assert.match(filtro.atributos, /android:autoVerify="true"/);
     for (const categoria of ['DEFAULT', 'BROWSABLE']) {
       assert.match(
-        vuelta.cuerpo,
+        filtro.cuerpo,
         new RegExp(`android.intent.category.${categoria}"`),
       );
     }
-    const datos = [...vuelta.cuerpo.matchAll(/<data\b([^>]*)\/>/g)].map((m) =>
-      Object.fromEntries(
-        [...m[1].matchAll(/android:(\w+)="([^"]*)"/g)].map((a) => [a[1], a[2]]),
-      ),
-    );
+  }
+  // Each filter found by what it claims, not by its place in the manifest
+  const deEnlaces = deVer.filter((f) => /android:pathPrefix=/.test(f.cuerpo));
+  const deVueltas = deVer.filter((f) => !deEnlaces.includes(f));
+  const rutas = [];
+  for (const vuelta of deVueltas) {
+    const datos = datosDe(vuelta);
     // An exact path: `pathPrefix` or `pathPattern` would claim more than the return
     assert.equal(datos.length, 1);
     assert.deepEqual(Object.keys(datos[0]).sort(), ['host', 'path', 'scheme']);
@@ -274,10 +287,21 @@ test('the app claims the returns from Google and Apple, verified, and nothing el
     assert.equal(datos[0].host, new URL(config.server.url).host);
     rutas.push(datos[0].path);
   }
-  assert.deepEqual(rutas, [
-    '/auth/google/app-callback',
+  assert.deepEqual(rutas.sort(), [
     '/auth/apple/app-callback',
+    '/auth/google/app-callback',
   ]);
+  // Shares (/c/) and invite links (/i/) of www only: app.comebackgolf.com is for the
+  // iPhone. Claiming a host with no assetlinks.json would, on Android 11 and older,
+  // leave every App Link of the app unverified, the sign-in returns included
+  assert.equal(deEnlaces.length, 1);
+  assert.deepEqual(datosDe(deEnlaces[0]), [
+    { scheme: 'https' },
+    { host: new URL(config.server.url).host },
+    { pathPrefix: '/c/' },
+    { pathPrefix: '/i/' },
+  ]);
+  assert.doesNotMatch(manifiesto, /android:host="app\.comebackgolf\.com"/);
 });
 
 test('the app does not claim the return address of the web', () => {
@@ -287,8 +311,109 @@ test('the app does not claim the return address of the web', () => {
   assert.doesNotMatch(manifiesto, /"\/auth\/apple\/callback"/);
   assert.doesNotMatch(
     manifiesto,
-    /android:(pathPrefix|pathPattern|pathAdvancedPattern|pathSuffix)=/,
+    /android:(pathPattern|pathAdvancedPattern|pathSuffix)=/,
   );
+  // Prefixes only for the shares and invite links, whose every address is a page the
+  // app opens
+  assert.deepEqual(
+    [...manifiesto.matchAll(/android:pathPrefix="([^"]*)"/g)].map((m) => m[1]),
+    ['/c/', '/i/'],
+  );
+});
+
+test('a link of a share or an invite link goes to the web app as a tapped route', () => {
+  const actividad = lee(`${PAQUETE}/MainActivity.java`);
+  const enlace = lee(`${PAQUETE}/EnlaceDeLaWeb.java`);
+  // The site's own check, shared with the sign-in returns, and the web's token shapes;
+  // the route rebuilt from what was checked
+  assert.match(enlace, /VueltaAlSitio\.hostSolo\(servidor\)/);
+  assert.ok(enlace.includes('FORMA_DEL_COMPARTIDO = "[A-Za-z0-9_-]{32}";'));
+  assert.ok(
+    enlace.includes(
+      'FORMA_DE_LA_INVITACION = "[A-Za-z0-9_-]{22}\\\\.[A-Za-z0-9_-]{22}";',
+    ),
+  );
+  assert.doesNotMatch(enlace, /comebackgolf\.com/);
+  assert.match(
+    actividad,
+    /EnlaceDeLaWeb\.de\(intent, bridge\.getServerUrl\(\)\)/,
+  );
+  // After a tapped notification and before the sign-in returns; never a page load
+  const orden = [
+    'AvisoTocado.de(intent)',
+    'EnlaceDeLaWeb.de(intent',
+    'VueltaDeGoogle.de(intent',
+  ].map((t) => actividad.indexOf(t));
+  assert.ok(orden.every((i) => i > -1));
+  assert.deepEqual(
+    [...orden].sort((a, b) => a - b),
+    orden,
+  );
+  // A link is never a tap: its `route` extra is not even read
+  assert.match(
+    lee(`${PAQUETE}/AvisoTocado.java`),
+    /if \(Intent\.ACTION_VIEW\.equals\(intent\.getAction\(\)\) && intent\.getData\(\) != null\) \{\s*return null;/,
+  );
+  // Not again when the activity is recreated: its Intent is the link already followed
+  assert.match(
+    actividad,
+    /if \(!\(creando && recreada\)\) \{\s*avisaDelToque\(enlace\);/,
+  );
+});
+
+// The web's token shapes, when the web repository sits next to this one (locally; the
+// CI has only this repository). The same shapes are asserted above and in Swift
+const WEB = `${raiz}../ComebackGolfWeb/src/domain/value_objects`;
+test(
+  'the token shapes are the web ones',
+  { skip: !existsSync(WEB) && 'the web repository is not next to this one' },
+  () => {
+    const forma = (fichero, nombre) =>
+      readFileSync(`${WEB}/${fichero}`, 'utf8').match(
+        new RegExp(`export const ${nombre} = /\\^(.+)\\$/;`),
+      )[1];
+    const java = lee(`${PAQUETE}/EnlaceDeLaWeb.java`);
+    const swift = lee(`${REGLAS}/EnlaceDeLaWeb.swift`);
+    const delCompartido = forma(
+      'CompartidoToken.js',
+      'FORMA_DEL_TOKEN_DE_COMPARTIDO',
+    );
+    const deLaInvitacion = forma('InviteLinkToken.js', 'FORMA_DEL_TOKEN');
+    // In Java and Swift sources a backslash is written twice
+    const escrita = (f) => f.replaceAll('\\', '\\\\');
+    assert.ok(
+      java.includes(`FORMA_DEL_COMPARTIDO = "${escrita(delCompartido)}";`),
+    );
+    assert.ok(
+      java.includes(`FORMA_DE_LA_INVITACION = "${escrita(deLaInvitacion)}";`),
+    );
+    assert.ok(
+      swift.includes(`formaDelCompartido = "${escrita(delCompartido)}"`),
+    );
+    assert.ok(
+      swift.includes(`formaDeLaInvitacion = "${escrita(deLaInvitacion)}"`),
+    );
+  },
+);
+
+test('Chrome may tell the web the app is installed (getInstalledRelatedApps)', () => {
+  // The web lists the app in its manifest (related_applications); the app names the
+  // site back, with the relation the web asks for
+  assert.match(
+    manifiesto,
+    /<meta-data\s+android:name="asset_statements"\s+android:resource="@string\/asset_statements"\s*\/>/,
+  );
+  const textos = lee('android/app/src/main/res/values/strings.xml');
+  const declaracion = textos.match(
+    /<string name="asset_statements" translatable="false">([\s\S]*?)<\/string>/,
+  );
+  assert.ok(declaracion);
+  assert.deepEqual(JSON.parse(declaracion[1].replaceAll('\\"', '"')), [
+    {
+      relation: ['delegate_permission/common.handle_all_urls'],
+      target: { namespace: 'web', site: config.server.url },
+    },
+  ]);
 });
 
 test('the claimed path is the one the activity accepts', () => {
@@ -540,7 +665,7 @@ test('the window background is the brand one of each system theme', () => {
   }
 });
 
-test('the system bars and the notifications plugins are the only ones of ours with methods', () => {
+test('the system bars, notifications and share plugins are the only ones of ours with methods', () => {
   const plugin = lee(`${PAQUETE}/BarrasDelSistemaPlugin.java`);
   assert.match(plugin, /@CapacitorPlugin\(name = "BarrasDelSistema"\)/);
   assert.deepEqual(metodos(plugin), ['ponTema']);
@@ -558,6 +683,7 @@ test('the system bars and the notifications plugins are the only ones of ours wi
   assert.deepEqual(conMetodos, [
     'AvisosDelMovilPlugin.java',
     'BarrasDelSistemaPlugin.java',
+    'CompartirDelMovilPlugin.java',
   ]);
 });
 
@@ -786,18 +912,57 @@ test('iOS: the WebView only navigates within the site, which keeps its service w
   ]);
 });
 
-test('iOS: the app claims no address of the site, and only shares its sign-in credentials', () => {
+test('iOS: the app opens the links of www and app.comebackgolf.com, and shares its sign-in credentials', () => {
   // Google's return is handed back by the authentication session, which needs the
-  // site as a web credentials domain. No `applinks`: no address of the site opens
-  // the app, so the returns of the web's own sign-in stay in Safari
+  // site as a web credentials domain. `applinks` (app 1.3, web ADR-021): the paths
+  // the app opens are in each host's apple-app-site-association (only /c/* and
+  // /i/*), so the returns of the web's own sign-in stay in Safari.
+  // app.comebackgolf.com is another domain, the one «Abrir en la app» points at
   assert.deepEqual(
     listaDe(
       lee(`${IOS}/App.entitlements`),
       'com.apple.developer.associated-domains',
     ),
-    [`webcredentials:${new URL(config.server.url).host}`],
+    [
+      `applinks:${new URL(config.server.url).host}`,
+      'applinks:app.comebackgolf.com',
+      `webcredentials:${new URL(config.server.url).host}`,
+    ],
   );
+  // No scheme of its own: any app could open it
   assert.doesNotMatch(plist, /CFBundleURLTypes|CFBundleURLSchemes/);
+});
+
+test('iOS: a Universal Link reaches the web app as a tapped route, checked first', () => {
+  const avisos = lee(`${IOS}/AvisosDelMovilPlugin.swift`);
+  // Capacitor's scene proxy posts each link once per name; the app listens to the
+  // scene names only (the Capacitor 8 ones are the same links again). A cold start
+  // link is posted once the plugins are loaded
+  assert.match(avisos, /name: \.capacitorSceneOpenUniversalLink/);
+  assert.match(avisos, /name: \.capacitorSceneOpenURL/);
+  assert.doesNotMatch(
+    avisos,
+    /\.capacitorOpenUniversalLink|\.capacitorOpenURL\b/,
+  );
+  assert.match(
+    avisos,
+    /EnlaceDeLaWeb\.ruta\(de: aviso\.userInfo\?\["url"\] as\? URL, sitio: Sitio\(bridge\?\.config\.serverURL\)\)/,
+  );
+  const reglas = lee(`${REGLAS}/EnlaceDeLaWeb.swift`);
+  assert.match(
+    reglas,
+    /\n {4}static let hostParaAbrir = "app\.comebackgolf\.com"/,
+  );
+  // The site's own check (https, no user, no port), also for app.comebackgolf.com
+  assert.match(reglas, /guard sitio\.esSuya\(partes\) else/);
+  // A cold start link: the proxy waits for the first viewDidAppear, so it is told of
+  // the scene before the window shows
+  const escena = lee(`${IOS}/SceneDelegate.swift`);
+  const proxy = escena.indexOf(
+    'SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)',
+  );
+  assert.ok(proxy > -1);
+  assert.ok(proxy < escena.indexOf('window?.makeKeyAndVisible()'));
 });
 
 test('iOS: the app may sign in with Apple and receive push notifications, and nothing else', () => {
@@ -1055,6 +1220,7 @@ test('iOS: our plugins are registered on the bridge before the first page loads'
     'EntrarConApplePlugin',
     'BarrasDelSistemaPlugin',
     'AvisosDelMovilPlugin',
+    'CompartirDelMovilPlugin',
   ]) {
     assert.match(
       alCargar,
@@ -1143,7 +1309,7 @@ test('iOS: the bridge only reaches the plugins the web app uses, by name', () =>
   // not class names, not Cordova
   assert.match(
     puerta,
-    /static let permitidos: Set<String> = \["AvisosDelMovil", "BarrasDelSistema", "Console", "EntrarConApple"\]/,
+    /static let permitidos: Set<String> = \["AvisosDelMovil", "BarrasDelSistema", "CompartirDelMovil", "Console", "EntrarConApple"\]/,
   );
   assert.equal(
     pluginSwift(lee(`${IOS}/EntrarConApplePlugin.swift`)).nombre,
@@ -1896,9 +2062,259 @@ test('push: nothing of a token or a notification is logged', () => {
   }
 });
 
-test('push: the versions that bring it, iOS 1.2 (3) and Android 1.2 (3)', () => {
-  assert.deepEqual(ajustes('MARKETING_VERSION'), ['1.2', '1.2']);
-  assert.deepEqual(ajustes('CURRENT_PROJECT_VERSION'), ['3', '3']);
-  assert.match(GRADLE_APP, /versionCode 3\n/);
-  assert.match(GRADLE_APP, /versionName "1\.2"\n/);
+test('the version: iOS 1.3 (4) and Android 1.3 (4), links and the share sheet (push came in 1.2)', () => {
+  assert.deepEqual(ajustes('MARKETING_VERSION'), ['1.3', '1.3']);
+  assert.deepEqual(ajustes('CURRENT_PROJECT_VERSION'), ['4', '4']);
+  assert.match(GRADLE_APP, /versionCode 4\n/);
+  assert.match(GRADLE_APP, /versionName "1\.3"\n/);
+});
+
+// The native share sheet (app 1.3, web ADR-021): the plugin `CompartirDelMovil`, with the
+// web app's contract (web `compartirDelMovil.js`) on both platforms
+
+test('share: the plugin exposes only comparte, on both platforms, registered before the bridge starts', () => {
+  const java = lee(`${PAQUETE}/CompartirDelMovilPlugin.java`);
+  const swift = lee(`${IOS}/CompartirDelMovilPlugin.swift`);
+  assert.equal(nombreJava(java), 'CompartirDelMovil');
+  assert.deepEqual(metodos(java), ['comparte']);
+  assert.deepEqual(pluginSwift(swift), {
+    nombre: 'CompartirDelMovil',
+    metodos: ['comparte'],
+  });
+  const actividad = lee(`${PAQUETE}/MainActivity.java`);
+  const registro = actividad.indexOf(
+    'registerPlugin(CompartirDelMovilPlugin.class)',
+  );
+  assert.ok(registro > -1 && registro < actividad.indexOf('super.onCreate'));
+  assert.match(
+    lee(`${IOS}/MainViewController.swift`),
+    /registerPluginInstance\(CompartirDelMovilPlugin\(\)\)/,
+  );
+  assert.match(
+    proyecto,
+    /\/\* CompartirDelMovilPlugin\.swift in Sources \*\/,/,
+  );
+});
+
+test('share: iOS checks the request first, one sheet at a time, anchored on an iPad, the file removed on closing', () => {
+  const swift = lee(`${IOS}/CompartirDelMovilPlugin.swift`);
+  assert.match(
+    swift,
+    /Compartir\.peticion\(\s*imagen: call\.options\["imagen"\],\s*mensaje: call\.options\["mensaje"\],\s*url: call\.options\["url"\],\s*sitio: Sitio\(bridge\?\.config\.serverURL\)\s*\)/,
+  );
+  assert.match(
+    swift,
+    /UIActivityViewController\(activityItems: elementos, applicationActivities: nil\)/,
+  );
+  assert.match(
+    swift,
+    /guard !self\.abierta, vista\.presentedViewController == nil, vista\.viewIfLoaded\?\.window != nil else/,
+  );
+  // Still open at the limit: closed by the app (also an extension on top), cancelado,
+  // once; the limit cancelled when the person closes it first
+  assert.match(
+    swift,
+    /DispatchQueue\.main\.asyncAfter\(deadline: \.now\(\) \+ Compartir\.plazoDeLaHoja, execute: alPlazo\)/,
+  );
+  assert.match(
+    swift,
+    /termina\(Compartir\.resultado\(completado: false\)\)\s*hoja\?\.presentingViewController\?\.dismiss\(animated: true\)/,
+  );
+  assert.match(
+    swift,
+    /guard unaVez\.primera\(\) else \{\s*return\s*\}\s*plazo\?\.cancel\(\)\s*hoja\?\.completionWithItemsHandler = nil\s*cierra\(\)/,
+  );
+  // Closed only when the sheet is gone, and answered once
+  assert.match(
+    swift,
+    /guard Compartir\.seCerro\(actividad: actividad\?\.rawValue, completado: completado\) else \{\s*return\s*\}\s*termina\(error == nil \? Compartir\.resultado\(completado: completado\) : nil\)/,
+  );
+  // Written off the main thread, and what an earlier share left removed at start
+  assert.match(swift, /DispatchQueue\.global\(qos: \.userInitiated\)\.async/);
+  assert.match(
+    swift,
+    /override public func load\(\) \{\s*if let raiz = Self\.raiz\(\) \{\s*try\? FileManager\.default\.removeItem\(at: raiz\)/,
+  );
+  assert.match(swift, /popoverPresentationController/);
+  assert.match(swift, /ancla\.sourceView = vista\.view/);
+  // The temporary folder, in the caches (never backed up), gone once the sheet closes
+  assert.match(swift, /\.cachesDirectory/);
+  assert.match(
+    swift,
+    /let cierra = \{ \[weak self\] in\s*if let carpeta \{\s*try\? FileManager\.default\.removeItem\(at: carpeta\)/,
+  );
+  // Nothing of what is shared is logged
+  assert.doesNotMatch(swift, /\bprint\(|NSLog|os_log|Logger/);
+});
+
+test('share: Android sends the image through the FileProvider, readable only by the app chosen', () => {
+  const java = lee(`${PAQUETE}/CompartirDelMovilPlugin.java`);
+  assert.match(java, /PeticionDeCompartir\.de\(/);
+  // The site's host alone, the same check as the links
+  for (const clase of ['PeticionDeCompartir', 'EnlaceDeLaWeb']) {
+    assert.match(
+      lee(`${PAQUETE}/${clase}.java`),
+      /VueltaAlSitio\.hostSolo\(servidor\)/,
+      clase,
+    );
+  }
+  // Each share its own file; written on the plugin's thread, the chooser on the main one
+  assert.match(java, /"comebackgolf-" \+ UUID\.randomUUID\(\) \+ "\.png"/);
+  assert.match(
+    java,
+    /getActivity\(\)\.runOnUiThread\(\(\) -> abre\(call, peticion, laImagen\)\)/,
+  );
+  assert.match(java, /catch \(RuntimeException sinSelector\)/);
+  assert.match(java, /Intent\.ACTION_SEND/);
+  assert.match(java, /FileProvider\.getUriForFile\(/);
+  assert.match(java, /Intent\.FLAG_GRANT_READ_URI_PERMISSION/);
+  assert.match(java, /Intent\.createChooser\(/);
+  assert.doesNotMatch(java, /Log\.|System\.out/);
+  // The provider is not exported and only grants what is shared
+  assert.match(
+    manifiesto,
+    /android:name="androidx\.core\.content\.FileProvider"[\s\S]*?android:exported="false"[\s\S]*?android:grantUriPermissions="true"/,
+  );
+  assert.match(
+    lee('android/app/src/main/res/xml/file_paths.xml'),
+    /<cache-path name="compartir" path="compartir\/" \/>/,
+  );
+});
+
+// The app's own limits, the same on both platforms (the web no longer sends the image:
+// web ADR-021; the plugin still takes it as optional)
+test('share: the same limits on both platforms', () => {
+  for (const [ruta, tope, mensaje] of [
+    [
+      `${PAQUETE}/PeticionDeCompartir.java`,
+      /TOPE_DE_LA_IMAGEN = 3 \* 1024 \* 1024;/,
+      /LARGO_MAXIMO_DEL_MENSAJE = 1000;/,
+    ],
+    [
+      `${REGLAS}/Compartir.swift`,
+      /topeDeLaImagen = 3 \* 1024 \* 1024/,
+      /largoMaximoDelMensaje = 1000/,
+    ],
+  ]) {
+    const codigo = lee(ruta);
+    assert.match(codigo, tope, ruta);
+    assert.match(codigo, mensaje, ruta);
+  }
+});
+
+const WEB_COMPARTIR = `${raiz}../ComebackGolfWeb/src/utils/compartirDelMovil.js`;
+test(
+  'share: the iOS sheet closes itself before the web gives up',
+  {
+    skip:
+      !existsSync(WEB_COMPARTIR) &&
+      'the web repository is not next to this one',
+  },
+  () => {
+    // The web waits ESPERA_MAXIMA_MS (60 s) for the plugin; the iPhone closes its sheet
+    // at Compartir.plazoDeLaHoja (55 s), answering «cancelado» before the web says
+    // «fallo» (the owner's decision, 17 Dec 2026)
+    const espera = Number(
+      readFileSync(WEB_COMPARTIR, 'utf8')
+        .match(/export const ESPERA_MAXIMA_MS = ([\d_]+);/)[1]
+        .replaceAll('_', ''),
+    );
+    const plazo = Number(
+      lee(`${REGLAS}/Compartir.swift`).match(
+        /plazoDeLaHoja: TimeInterval = (\d+)/,
+      )[1],
+    );
+    assert.equal(espera, 60_000);
+    assert.equal(plazo, 55);
+    assert.ok(plazo * 1000 < espera);
+  },
+);
+
+// R8 in the release build (app 1.3): the release DEX was 10.1 MB
+
+test('release: R8 shrinks the code and the resources, with the optimizing defaults', () => {
+  // The build types, not the signing configs (which also have a `release`)
+  const tipos = lee('android/app/build.gradle').split('buildTypes {')[1];
+  assert.ok(tipos, 'build.gradle has no buildTypes');
+  const release = tipos.match(/\n {8}release \{([\s\S]*?)\n {8}\}/);
+  assert.ok(release, 'no release build type');
+  assert.match(release[1], /\n\s*minifyEnabled true\n/);
+  assert.match(release[1], /\n\s*shrinkResources true\n/);
+  assert.match(
+    release[1],
+    /proguardFiles getDefaultProguardFile\('proguard-android-optimize\.txt'\), 'proguard-rules\.pro'/,
+  );
+  // Debug stays as it is: the tests and the debugger see the real names
+  const debug = tipos.match(/\n {8}debug \{([\s\S]*?)\n {8}\}/);
+  assert.ok(debug, 'no debug build type');
+  assert.doesNotMatch(debug[1], /minifyEnabled true|shrinkResources true/);
+});
+
+test('release: the keep rules for what is reached by reflection or from JavaScript', () => {
+  const reglas = lee('android/app/proguard-rules.pro')
+    .split('\n')
+    .filter((l) => !l.trim().startsWith('#'))
+    .join('\n');
+  // Readable crash reports in Play Console
+  assert.match(reglas, /-keepattributes SourceFile,LineNumberTable/);
+  assert.match(reglas, /-renamesourcefileattribute SourceFile/);
+  // Capacitor reads @CapacitorPlugin and @PluginMethod at run time
+  assert.match(
+    reglas,
+    /-keepattributes \*Annotation\*,Signature,InnerClasses,EnclosingMethod/,
+  );
+  // Our plugins, by package: their names and every method the bridge may call
+  assert.match(
+    reglas,
+    /-keep @com\.getcapacitor\.annotation\.CapacitorPlugin class com\.comebackgolf\.app\.\*\* \{ \*; \}/,
+  );
+  // The bridge's JavaScript interface
+  assert.match(
+    reglas,
+    /-keepclassmembers class \* \{\s*@android\.webkit\.JavascriptInterface <methods>;\s*\}/,
+  );
+  // No mapping file ever in the repository, whatever its name
+  assert.match(lee('.gitignore'), /^\*mapping\*\.txt$/m);
+});
+
+test('release: the CI checks what R8 kept, after building it', () => {
+  const ci = lee('.github/workflows/ci.yml');
+  const compila = ci.indexOf('assembleRelease -PsinFirebase=true');
+  const comprueba = ci.indexOf(
+    'python3 .github/scripts/comprobar_r8.py android/app/build/outputs/mapping/release android/app/src/main/java/com/comebackgolf/app',
+  );
+  assert.ok(compila > -1, 'the CI does not build the release');
+  assert.ok(
+    comprueba > compila,
+    'the CI does not check R8 after the release build',
+  );
+});
+
+test('release: the signing script keeps the mapping next to the bundle, or stops', () => {
+  const script = lee('scripts/firmar-aab.sh');
+  assert.match(
+    script,
+    /mapping="\$raiz\/android\/app\/build\/outputs\/mapping\/release\/mapping\.txt"/,
+  );
+  assert.match(
+    script,
+    /if \[\[ ! -f "\$mapping" \]\]; then\s*echo "No R8 mapping at \$mapping" >&2\s*exit 1/,
+  );
+  assert.match(
+    script,
+    /copia_del_mapping="\$\(dirname "\$aab"\)\/ComebackGolf-android-\$\{version_name\}-\$\{version_code\}-mapping\.txt"/,
+  );
+  assert.match(script, /cp "\$mapping" "\$copia_del_mapping"/);
+  // After the bundle is checked against the upload key
+  assert.ok(
+    script.indexOf('cp "$mapping"') >
+      script.indexOf('if [[ "$huella_del_aab" != "$huella_de_la_clave" ]]'),
+  );
+});
+
+test('no dead strings: nothing reads custom_url_scheme', () => {
+  assert.doesNotMatch(
+    lee('android/app/src/main/res/values/strings.xml'),
+    /custom_url_scheme/,
+  );
 });

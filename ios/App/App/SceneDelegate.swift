@@ -9,9 +9,12 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
         window = UIWindow(windowScene: windowScene)
         window?.rootViewController = MainViewController()
-        window?.makeKeyAndVisible()
-
+        // Before the window shows: the proxy keeps the link that opened a closed app
+        // (a share or an invite link) until the first viewDidAppear, once the plugins
+        // are loaded, and must be listening before that can happen. Nothing listens to
+        // what it posts here: the bridge only loads when the window shows
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
+        window?.makeKeyAndVisible()
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {

@@ -29,7 +29,8 @@ quick rounds and hole-by-hole scoring that keeps working without coverage.
 
 [![Capacitor](https://img.shields.io/badge/Capacitor-8.6-E8DDCE?style=flat-square&labelColor=222D24&logo=capacitor&logoColor=E8DDCE)](https://capacitorjs.com)
 [![Android](https://img.shields.io/badge/Android-7%20to%2016-E8DDCE?style=flat-square&labelColor=222D24&logo=android&logoColor=E8DDCE)](#-getting-started)
-[![iOS](https://img.shields.io/badge/iOS-17.4%2B%2C%20not%20yet%20published-E8DDCE?style=flat-square&labelColor=222D24&logo=apple&logoColor=E8DDCE)](#-ios)
+[![iOS](https://img.shields.io/badge/iOS-17.4%2B%2C%20App%20Store-E8DDCE?style=flat-square&labelColor=222D24&logo=apple&logoColor=E8DDCE)](https://apps.apple.com/app/comeback-golf/id6842559469)
+[![Version](https://img.shields.io/badge/version-1.3.0-E8DDCE?style=flat-square&labelColor=222D24)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-all%20rights%20reserved-E8DDCE?style=flat-square&labelColor=222D24)](LICENSE)
 
 </div>
@@ -68,17 +69,20 @@ quick rounds and hole-by-hole scoring that keeps working without coverage.
 - [Getting started](#-getting-started)
 - [Project structure](#-project-structure)
 - [Icons and launch screen](#-icons-and-launch-screen)
+- [Signing in with Google](#-signing-in-with-google)
 - [Sign in with Apple on Android](#-sign-in-with-apple-on-android)
+- [Links that open the app](#-links-that-open-the-app)
 - [Release bundle for Google Play](#-release-bundle-for-google-play)
 - [iOS](#-ios)
 - [Roadmap](#%EF%B8%8F-roadmap)
+- [Branches](#-branches)
 
 ## ⛳ What it is
 
 Comeback Golf is a platform to play golf among friends: tournaments with teams and
 captains, quick matches, live leaderboards and scoring on the course, even without
 coverage. It already runs as an installable web app; this repository turns it into
-the apps people find in **Google Play** and, next, in the **App Store**.
+the apps people find in the **App Store** (since 1.0) and, next, in **Google Play**.
 
 The app is the product people already know, not a second one to maintain: every
 release of the web reaches the app the moment it is published, with no store update
@@ -123,14 +127,14 @@ first line reached `develop`. What it guarantees, and how it is checked:
 | Injected script staying in the app after a restart               | The `WebView` plugin blocked: no `setServerBasePath` or `persistServerBasePath`                                                                                                                                                                                                                                                                                                                                             | Robolectric + configuration tests            |
 | The session cloned through a backup or a phone transfer          | No backup and no device transfer of any app data                                                                                                                                                                                                                                                                                                                                                                            | Configuration tests + release manifest check |
 | Cleartext traffic or mixed content                               | HTTPS only, no mixed content, no network security config opening cleartext                                                                                                                                                                                                                                                                                                                                                  | Configuration tests + build                  |
-| Another app driving ours                                         | Only the launcher activity is exported; from an Intent it takes two things, the returns from Google's and Apple's sign-in, and drops the extras                                                                                                                                                                                                                                                                             | Robolectric + configuration tests            |
-| A crafted link making the app load something else                | Only `https` + the authority of the app's site + `/auth/google/app-callback` or `/auth/apple/app-callback`, compared as written; a query only of what Google writes, or only `ticket`, `state` and `error` in the API's form (bounded, each once); rebuilt before loading                                                                                                                                                   | Robolectric + configuration tests            |
+| Another app driving ours                                         | Only the launcher activity is exported; from an Intent it takes the sign-in returns, a share or invite link, and a tapped notification's route, and drops the extras                                                                                                                                                                                                                                                        | Robolectric + configuration tests            |
+| A crafted link making the app load something else                | Only `https` + the authority of the app's site + `/auth/google/app-callback` or `/auth/apple/app-callback`, compared as written; a query only of what Google writes, or only `ticket`, `state` and `error` in the API's form (bounded, each once); rebuilt before loading. A `/c/` or `/i/` link is never loaded: only its rebuilt route reaches the web app (`EnlaceDeLaWeb`)                                              | Robolectric + configuration tests            |
 | Any app or link throwing away the screen the user is on          | A return is only taken while the app has just opened that provider (ten minutes) with that `state`, once; one replayed from the recent apps is ignored; Google's and Apple's waits are apart; an Apple error with no `state` is shown while Apple is awaited but never uses up that wait                                                                                                                                    | Robolectric tests                            |
-| The app taking the returns of the web's own sign-in              | It claims addresses the web never uses (`/auth/{google,apple}/app-callback`), and only those                                                                                                                                                                                                                                                                                                                                | Configuration tests                          |
+| The app taking the returns of the web's own sign-in              | It claims addresses the web never uses (`/auth/{google,apple}/app-callback`), and besides only `/c/` and `/i/` of www, pages the app opens (not `app.comebackgolf.com`: no `assetlinks.json`)                                                                                                                                                                                                                               | Configuration tests                          |
 | Another app answering for Google's or Apple's sign-in page       | The Custom Tab is sent to a browser by name, not left open; without Custom Tabs, the default browser by name or nothing, never a chooser                                                                                                                                                                                                                                                                                    | Robolectric + configuration tests            |
 | A wider JavaScript bridge to open Google or Apple                | Native code with no methods of its own: it only decides that the sign-in opens in a Custom Tab                                                                                                                                                                                                                                                                                                                              | Robolectric + configuration tests            |
 | Apple's sign-in loading inside the WebView                       | Every navigation to it that Android reports (`appleid.apple.com/auth/…`, however written) is taken natively: a Custom Tab, the default browser, or refused; never handed back to Capacitor. Form posts are not reported: the site's `form-action 'self'` covers them                                                                                                                                                        | Robolectric + configuration tests            |
-| JavaScript calling native code                                   | Only the methods of two plugins of ours: `BarrasDelSistema.ponTema` (`claro` or `oscuro`, only paints the system bars) and `AvisosDelMovil` (below); anything else is rejected                                                                                                                                                                                                                                              | Robolectric + configuration tests            |
+| JavaScript calling native code                                   | Only the methods of three plugins of ours: `BarrasDelSistema.ponTema` (`claro` or `oscuro`, only paints the system bars), `AvisosDelMovil` (below) and `CompartirDelMovil.comparte` (only the link of a share, a message of up to 1000 characters and, optionally, a PNG of up to 3 MB); anything else is rejected                                                                                                          | Robolectric + configuration tests            |
 | JavaScript reaching the notifications                            | `AvisosDelMovil`: `estado` and `pide` (the permission, asked only once, and the FCM token), `ponNumero` (0 to 99; 0 clears the app's notifications from the tray), `abreAjustes` (the app's notification settings) and the `route` of a tapped notification (only a path: one `/`, no `//`, no `\`); the Firebase service is not exported, and nothing is logged ([docs/push-notifications.md](docs/push-notifications.md)) | Robolectric + configuration tests            |
 | Files of the device shared with other apps                       | The FileProvider only covers the cache and the app's own camera photos, and is not exported                                                                                                                                                                                                                                                                                                                                 | Configuration tests                          |
 | The signing key published                                        | Keys never tracked; the CI checks the tree and the whole history                                                                                                                                                                                                                                                                                                                                                            | CI guard with its own tests                  |
@@ -143,11 +147,11 @@ build is checked on a Mac too:
 | Risk                                                             | Defence on iOS                                                                                                                                                                                                                                                                                                                                                             |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A frame of another origin calling native code                    | Every message to the bridge is checked: only the main frame of the site's origin reaches a plugin (`SoloElSitio`)                                                                                                                                                                                                                                                          |
-| Native HTTP, cookies, server path or system bars from JavaScript | Only four plugins are reachable, by name: `AvisosDelMovil`, `BarrasDelSistema`, `EntrarConApple` and Capacitor's `Console` log. No class name (Capacitor would build a core plugin from one), no Cordova call. `CapacitorHttp` and `CapacitorCookies` are also off in the configuration, and the HTTP, cookies and WebView plugins replaced by ones that reject every call |
+| Native HTTP, cookies, server path or system bars from JavaScript | Only five plugins are reachable, by name: `AvisosDelMovil`, `BarrasDelSistema`, `CompartirDelMovil`, `EntrarConApple` and Capacitor's `Console` log. No class name (Capacitor would build a core plugin from one), no Cordova call. `CapacitorHttp` and `CapacitorCookies` are off in the configuration; HTTP, cookies and WebView replaced by plugins that deny all calls |
 | The WebView leaving the site                                     | App-bound domains: the site and its API only (also what lets the service worker run in a `WKWebView`)                                                                                                                                                                                                                                                                      |
 | The session cloned through a backup                              | Documents and Library (but its caches) excluded from iCloud and computer backups, at launch and on leaving the foreground                                                                                                                                                                                                                                                  |
 | Cleartext traffic                                                | App Transport Security as it comes: no exception of any kind                                                                                                                                                                                                                                                                                                               |
-| A crafted link making the app load something else                | The app claims no address (no Universal Links, no URL scheme); Google's return comes only from the session the app opened, checked and rebuilt before loading                                                                                                                                                                                                              |
+| A crafted link making the app load something else                | Universal Links only for `/c/*` and `/i/*` (each host's AASA), no URL scheme; a link is never loaded, only its rebuilt route reaches the web app (`EnlaceDeLaWeb`). Google's return comes only from the session the app opened                                                                                                                                             |
 | JavaScript changing the app beyond colours                       | `BarrasDelSistema.ponTema`, `claro` or `oscuro`: the status bar text and the WebView background                                                                                                                                                                                                                                                                            |
 | JavaScript reaching the notifications                            | `AvisosDelMovil`, as on Android, through APNs (no Firebase on iOS): the token in hex with its APNs environment, the icon number, the settings, and a tapped notification's route (`/…`). Banners show without sound with the app open                                                                                                                                      |
 | JavaScript abusing Apple's sign-in sheet                         | `EntrarConApple.entra` takes only a 64-character lowercase hex nonce, one sheet at a time; it returns only the code, the token and the name, and rejects with a fixed message. Nothing is logged: Capacitor's logging is off on iOS (`loggingBehavior: none`). Apple's sign-in (`appleid.apple.com/auth/…`) never loads in the WebView nor in a new window                 |
@@ -223,18 +227,27 @@ android/                   the Android project
                            its return, SalidaAGoogle waits for it) and Apple's
                            (AppleEnPestanaPlugin, VueltaDeApple, SalidaAApple), with what
                            they share: PestanaDelNavegador (the Custom Tab), VueltaAlSitio
-                           (the site and path of a return), NotaDeSalida (the wait); and
-                           the notifications: AvisosDelMovilPlugin, AvisoTocado,
-                           CanalDeAvisos, ServicioDeAvisos (Firebase), TokenDeFirebase
+                           (the site and path of a return), NotaDeSalida (the wait); the
+                           notifications: AvisosDelMovilPlugin, AvisoTocado,
+                           CanalDeAvisos, ServicioDeAvisos (Firebase), TokenDeFirebase,
+                           FuenteDelToken; the share sheet: CompartirDelMovilPlugin,
+                           PeticionDeCompartir; the links that open the app:
+                           EnlaceDeLaWeb; and the system bars: BarrasDelSistemaPlugin
   app/src/test/java/…      Robolectric tests
 ios/App/                   the iOS project
-  App/                     MainViewController, the same plugins in Swift, SoloElSitio
-  ReglasNativas/           what the app accepts (Google's trip and return, origins, theme),
-                           with its tests (swift test)
+  App/                     AppDelegate, SceneDelegate, MainViewController, the same
+                           plugins in Swift (and EntrarConApple), SoloElSitio
+  ReglasNativas/           what the app accepts, with its tests (swift test): the site and
+                           origins, the bridge's allowlist, Google's trip and return,
+                           Apple's sheet, the notifications, the share sheet, the links
+                           that open the app, the theme and the folders kept out of backups
 tests/                     configuration tests (node:test)
 assets/                    icon and launch screen sources, and the brand stamps
-scripts/                   build-asset-sources.mjs
-docs/                      branch protection rules and the README images
+scripts/                   build-asset-sources.mjs (icon and launch screen sources) and
+                           firmar-aab.sh (the signed bundle for Play, plus a copy of R8's
+                           mapping)
+docs/                      sign-in with Google and Apple, push notifications, links that
+                           open the app, branch protection rules, and the README images
 .github/                   CI, Dependabot, issue templates and the CI scripts with their tests
 ROADMAP.md · SECURITY.md · CHANGELOG.md · LICENSE
 ```
@@ -285,10 +298,11 @@ What to know about it:
 - Still to try on a device: an account with two-step verification, a default browser
   other than Chrome, and Android killing the app while the tab is open.
 
-It needs three things outside this repository: the web app and the API released with
+It relies on three things outside this repository: the web app and the API released with
 that address, the address added to the OAuth client in the Google Cloud console, and
-`https://www.comebackgolf.com/.well-known/assetlinks.json` with the fingerprint of the key
-that signs the app. Until that file exists, a test device approves the link by hand:
+`https://www.comebackgolf.com/.well-known/assetlinks.json` with the fingerprints of the keys
+that sign the app, which the site already publishes. A build signed with a key not listed there (a
+local debug build, say) is not verified; a test device approves the link by hand:
 
 ```bash
 adb shell pm set-app-links --package com.comebackgolf.app 1 www.comebackgolf.com
@@ -304,6 +318,16 @@ verified App Link. The app loads it only with `ticket`, `state` and `error` in t
 form and only while it is waiting for that sign-in. No change in the web app. The flow,
 what to set up before releasing, the known limits and what to try on a phone are in
 [docs/android-apple-sign-in.md](docs/android-apple-sign-in.md).
+
+## 🔗 Links that open the app
+
+From 1.3, a share (`/c/…`) or an invite link (`/i/…`) of `www.comebackgolf.com` opens the
+app on that page, also when it was closed: a Universal Link on iOS, a verified App Link on
+Android. The app never loads the link: native code checks it (`EnlaceDeLaWeb`) and hands
+only its rebuilt route to the web app. Everything else of the site stays in the browser.
+How it works, the publication order and how to check it on a device are in
+[docs/app-links.md](docs/app-links.md); the decision is the web repository's
+[ADR-021](https://github.com/agustinEDev/ComebackGolfWeb/blob/main/docs/architecture/decisions/ADR-021-open-in-the-app-and-sharing-the-link.md).
 
 ## 📦 Release bundle for Google Play
 
@@ -321,6 +345,16 @@ scripts/firmar-aab.sh   # asks the password without echo, builds and checks the 
 The script keeps the password in memory, passes it only to the Gradle process that signs,
 checks the bundle with `jarsigner` and compares its certificate with the upload key's.
 Raise `versionCode` before every upload: Play refuses one it has already seen.
+
+The release build runs **R8** (code and resource shrinking, with the app's own keep rules in
+`proguard-rules.pro`); the CI checks after the build that every plugin of the app and the
+bridge's `postMessage` kept their names (`.github/scripts/comprobar_r8.py`). The mapping that
+turns a crash's obfuscated names back into ours travels **inside the bundle**
+(`BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map`), and Play uses it on its
+own. `scripts/firmar-aab.sh` also copies it next to the bundle as
+`ComebackGolf-android-<versionName>-<versionCode>-mapping.txt`: a backup to keep with the
+`.aab` (on the Datos disk), never in the repository. Because it carries the mapping, the `.aab`
+is **never published anywhere but Play**.
 
 ## 🍎 iOS
 
@@ -351,12 +385,15 @@ the repository (`*.p12`, `*.mobileprovision`, `*.p8` are ignored). The first run
 phone needs Developer Mode on and the developer trusted in Settings › General › VPN and
 Device Management.
 
-**Before Google's sign-in works,** the site must serve
-`/.well-known/apple-app-site-association` (see the doc above).
+**The site's apple-app-site-association** (`/.well-known/apple-app-site-association`,
+served by the web app) lists the app twice: in `applinks`, for `/c/*` and `/i/*` (the links
+that open the app), and in `webcredentials`, which Google's sign-in needs.
 
-**TestFlight, later:** Product › Archive in Xcode, then Distribute App › App Store Connect.
-It needs the app record in App Store Connect, raising `CURRENT_PROJECT_VERSION` on every
-upload, the privacy answers and «Sign in with Apple» next to Google (App Store rule 4.8).
+**A release to the App Store:** raise `MARKETING_VERSION` for a new version and
+`CURRENT_PROJECT_VERSION` on every upload (App Store Connect refuses a build number it has
+already seen), then Product › Archive in Xcode and Distribute App › App Store Connect. The
+build goes to review from App Store Connect, with the privacy answers up to date; «Sign in
+with Apple» stays next to Google (App Store rule 4.8).
 
 The icon and the launch screen come from the same sources as Android:
 
@@ -368,8 +405,9 @@ npx capacitor-assets generate --ios --iconBackgroundColor '#ddf478' \
 
 ## 🗺️ Roadmap
 
-Android on Google Play first, then Google sign-in inside the app, iOS on the App Store
-and links that open the app. See [ROADMAP.md](ROADMAP.md).
+iOS is on the App Store (1.0 to 1.3), with Google and Apple sign-in, push notifications,
+the native share sheet and links that open the app. Next: Android on Google Play (1.3 is
+signed; the app is in closed testing). See [ROADMAP.md](ROADMAP.md).
 
 ## 🌿 Branches
 

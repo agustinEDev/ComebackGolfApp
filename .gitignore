@@ -9,6 +9,8 @@ android/.gradle/
 android/build/
 android/app/build/
 android/local.properties
+# R8: the bundle carries it; the local backup stays outside the repository (README)
+*mapping*.txt
 android/captures/
 android/.idea/
 *.iml

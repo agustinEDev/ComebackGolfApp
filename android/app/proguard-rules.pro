@@ -1,21 +1,24 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# R8 rules of the app (release build). Every library brings its own (Capacitor keeps
+# every Plugin subclass and its annotated methods; Firebase, AndroidX and the
+# FileProvider theirs; the manifest keeps its activity, service and provider). These
+# are the app's, each with why. Some repeat what Capacitor's rules or AGP's defaults
+# already keep (our plugins, the annotations, the JavaScript interface): on purpose,
+# as defence in depth, so a change upstream cannot drop them. The CI checks the
+# result (.github/scripts/comprobar_r8.py).
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Readable stack traces in Play Console, with the mapping.txt of the build
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Capacitor reads @CapacitorPlugin and @PluginMethod at run time, by reflection
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Our plugins (and the blocking ones), by package: the bridge finds them by name and
+# calls their methods by the names the web app sends
+-keep @com.getcapacitor.annotation.CapacitorPlugin class com.comebackgolf.app.** { *; }
+
+# The bridge's JavaScript interface (Capacitor's MessageHandler.postMessage), called
+# by name from the page
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
