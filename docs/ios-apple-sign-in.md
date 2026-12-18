@@ -1,6 +1,6 @@
 # Sign in with Apple on iOS
 
-**Date**: 3 December 2026 · **Status**: Proposed (built, not yet tried on a device)
+**Date**: 3 December 2026 · **Status**: Accepted (in use since iOS 1.0, on the App Store)
 **Related**: web `ADR-016` (Sign in with Apple), API `ADR-060`
 
 ## Context
@@ -158,7 +158,6 @@ What to try:
 
 ## Known limits
 
-- Not tried on a device yet: no simulator runtime is installed.
 - An iPhone with no Apple Account signed in shows the system's own prompt to sign in;
   closing it may arrive as error 1000 (`unknown`), which stays `fallo` on purpose
   (conservative: 1000 is also a real failure), so the web shows its generic error.

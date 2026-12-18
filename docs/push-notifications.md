@@ -1,7 +1,7 @@
 # Push notifications and the icon number
 
-**Date**: 5 December 2026 · **Status**: Proposed (built, not yet tried on a device; it stays Proposed until the
-phone checks below pass)
+**Date**: 5 December 2026 · **Status**: Accepted (in use since 1.2: iOS on the App Store, Android in closed testing on
+Google Play)
 **Related**: web `ADR-018`, API `ADR-063` and `docs/PUSH_NOTIFICATIONS.md`
 
 ## Context

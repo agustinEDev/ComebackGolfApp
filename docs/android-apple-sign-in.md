@@ -1,6 +1,6 @@
 # Sign in with Apple on Android
 
-**Date**: 3 December 2026 · **Status**: Proposed (built, not yet tried on a device)
+**Date**: 3 December 2026 · **Status**: Accepted (in use since Android 1.1, `versionCode` 2, in closed testing on Google Play)
 **Related**: web `ADR-014` (sign-in inside the app), `ADR-016` (Sign in with Apple), API `ADR-060`
 
 ## Context

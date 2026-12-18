@@ -1,6 +1,6 @@
 # Google sign-in on iOS
 
-**Date**: 2 December 2026 · **Status**: Proposed (built, not yet tried on a device)
+**Date**: 2 December 2026 · **Status**: Accepted (in use since iOS 1.0, on the App Store)
 **Related**: web `ADR-014` (Google sign-in inside the store apps), API `ADR-058`
 
 ## Context
@@ -88,6 +88,3 @@ false`), so it shares Safari's cookies: a user already signed in to Google in Sa
   cannot start, the page is told (a `focus` event) instead of sending Google to Safari.
 - The web credentials domain also lets iOS offer the passwords saved for
   www.comebackgolf.com in the app's sign-in form (Password AutoFill).
-- Not tried on a device yet: no simulator runtime is installed and the app is not
-  signed. To try before the first TestFlight build: sign-in, cancel and retry,
-  linking Google from the profile, and two-step verification.
