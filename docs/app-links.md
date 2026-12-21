@@ -39,8 +39,11 @@ Any app or page can open one of these links: at worst, a public page of Comeback
    `https://app-site-association.cdn-apple.com/a/v1/www.comebackgolf.com` and
    `https://app-site-association.cdn-apple.com/a/v1/app.comebackgolf.com`, each with
    `/c/*` and `/i/*`.
-3. Only then, app 1.3 goes to review. The web's «Abrir en la app» stays off until 1.3 is
-   approved (`ABRIR_EN_LA_APP`).
+3. Only then, app 1.3 goes to review. The web's «Abrir en la app» stays off on each
+   platform until 1.3 is approved there (`ABRIR_EN_LA_APP`).
+
+All three are done for iOS: 1.3 is on the App Store (18 December 2026) and «Abrir en la
+app» is on for iOS. On Android it stays off until the app is on Google Play.
 
 ## iOS
 

@@ -6,6 +6,13 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 
 ## [Unreleased]
 
+### Documentation
+
+- **The docs catch up with 1.3:** the README, the roadmap and `docs/` say that iOS is on the
+  App Store and Android still waits for Google Play, name the Android and iOS files that exist,
+  describe the App Store release, and link the links that open the app (`docs/app-links.md`,
+  web ADR-021).
+
 ## [1.3.0] - 2026-12-17
 
 ### Added
