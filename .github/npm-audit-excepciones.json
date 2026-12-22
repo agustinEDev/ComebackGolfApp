@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "ghsa": "GHSA-rwwr-mcmf-whxp",
+    "paquete": "plist",
+    "caduca": "2027-02-28",
+    "motivo": "plist 3.1.1 via @capacitor/cli (native-run, xcode, simple-plist): a development tool that only reads this repository's own plists, never shipped in the app. plist 5+ is ESM-only and xcode/simple-plist load it with require, so no compatible fix yet; drop this when Capacitor ships one."
+  }
+]
