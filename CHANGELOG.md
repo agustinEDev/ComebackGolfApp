@@ -6,6 +6,15 @@ All notable changes to the Comeback Golf apps are documented here. The format fo
 
 ## [Unreleased]
 
+### Changed
+
+- **Third round of December dependency updates:** Capacitor 8.7.1 (iOS, Android, core and
+  CLI; its bridge now answers only the main frame of the app's own origin, GHSA-7h4g-wwcm-g79w,
+  which the app already enforced with `SoloElSitio` on iOS and the origin rule on Android),
+  the Gradle wrapper 8.14.9 (official checksum, also in the configuration test), ESLint
+  10.17.0, Prettier 3.10.3, and `gradle/actions` 6.5.0 and `codeql-action/upload-sarif`
+  4.39.6 in the CI, pinned by SHA.
+
 ### Documentation
 
 - **The docs catch up with 1.3:** the README, the roadmap and `docs/` say that iOS is on the
