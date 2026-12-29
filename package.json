@@ -23,6 +23,6 @@
   },
   "type": "module",
   "overrides": {
-    "tar": "^8.0.5"
+    "tar": "^8.2.3"
   }
 }
